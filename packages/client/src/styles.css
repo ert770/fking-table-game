@@ -2504,3 +2504,88 @@ p {
     transform: translate(-50%, -46px) scale(0.95);
   }
 }
+
+/* ── 上/下輔助異獸列 ── */
+.support-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.2rem 0.4rem;
+}
+.support-label {
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.support-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.support-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.45rem 0.2rem 0.25rem;
+  border: 1px solid var(--ink-soft);
+  border-radius: 999px;
+  background: var(--paper-light);
+  color: var(--ink);
+  cursor: pointer;
+  font-size: 0.75rem;
+  line-height: 1.1;
+  transition: transform 0.08s, border-color 0.12s;
+}
+.support-chip:hover {
+  transform: translateY(-1px);
+  border-color: var(--ink);
+}
+.support-chip.active {
+  border-color: var(--seal);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--seal) 30%, transparent);
+}
+.support-chip.fainted {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+.support-art {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: inline-grid;
+  place-items: center;
+  background: var(--paper);
+  border: 1px solid var(--line, var(--ink-soft));
+  flex-shrink: 0;
+}
+.support-art .art-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.support-art .glyph {
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+.support-text {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+.support-text small {
+  color: var(--ink-soft);
+  font-size: 0.68rem;
+}
+.support-live {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--seal);
+  flex-shrink: 0;
+}
