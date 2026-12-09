@@ -108,6 +108,18 @@ function groupBySpeed(attacks: ParsedAttack[]): ParsedAttack[][] {
 
 type HpOverride = Record<string, { hp: number; fainted: boolean }>;
 
+/** 兩輪之間播放場地登場的時間（場地動畫約 2.8 秒，攻擊可在它淡出時開始） */
+const FIELD_INTERLUDE_MS = 2400;
+
+const fieldSignature = (g: GameState | null) => (g ? g.fields.map((f) => `${f.fieldId}:${f.stacks}`).join('|') : '');
+
+interface QueuedRound {
+  groups: ParsedAttack[][];
+  start: HpOverride;
+  /** 這一輪結算後的狀態 */
+  game: GameState;
+}
+
 /** 播放中的畫面：體力與倒下狀態先停在攻擊前，打到才更新 */
 function withOverride(game: GameState, ov: HpOverride | null): GameState {
   if (!ov) return game;
@@ -157,6 +169,18 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const [cardFx, setCardFx] = useState<Record<string, string>>({});
   const [hpOverride, setHpOverride] = useState<HpOverride | null>(null);
   const [playbackActive, setPlaybackActive] = useState(false);
+  /**
+   * 播放期間畫面使用的對戰狀態（本輪結算當下的陣容）。播放中才到的替補登場
+   * （例如對手先播完、或逾時自動替補）等播完才顯示，不會打斷攻擊與擊倒動畫。
+   */
+  const [playbackBase, setPlaybackBase] = useState<GameState | null>(null);
+  const playingRef = useRef(false);
+  /** 播放中又到的回合（依序排隊，一輪都不能漏） */
+  const queuedRoundsRef = useRef<QueuedRound[]>([]);
+  /** 正在播放的那一輪結算後狀態（用來判斷下一輪前是否有異獸登場） */
+  const currentRoundGameRef = useRef<GameState | null>(null);
+  /** 兩輪之間的登場空檔：讓場地登場動畫播完再開始下一輪攻擊 */
+  const [interlude, setInterlude] = useState(false);
   // 已播放過動畫的回合。伺服器每次更新房間都會附上同一份 lastLog，
   // 所以只在「新的一輪」出現時播放一次；進入畫面時已存在的紀錄（重新整理、新開局）不播放。
   const playedRoundRef = useRef<number | null>(logRound(view.lastLog));
@@ -164,7 +188,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const animTimersRef = useRef<number[]>([]);
 
   // 畫面上顯示的對戰狀態（播放中會暫時停在攻擊前的體力）
-  const shown = withOverride(game, hpOverride);
+  const shown = withOverride(playbackBase ?? game, hpOverride);
   const floats = useHpFloats(shown);
 
   const clearAnimTimers = () => {
@@ -264,9 +288,38 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
     later(timeline[timeline.length - 1].nextGroupMs, () => {
       setAtkAnims([]);
       setCardFx({});
+      const queued = queuedRoundsRef.current.shift();
+      if (queued) {
+        // 下一輪已在排隊。若這段期間有異獸登場（場地改變），先換上新陣容、播完場地登場，再開始下一輪攻擊
+        const fieldsChanged = fieldSignature(currentRoundGameRef.current) !== fieldSignature(queued.game);
+        if (fieldsChanged) {
+          setPlaybackBase(queued.game);
+          setHpOverride(queued.start);
+          setInterlude(true);
+          later(FIELD_INTERLUDE_MS, () => {
+            setInterlude(false);
+            startRound(queued);
+          });
+        } else {
+          startRound(queued);
+        }
+        return;
+      }
+      playingRef.current = false;
       setHpOverride(null);
       setPlaybackActive(false);
+      setPlaybackBase(null);
     });
+  };
+
+  /** 開始播放某一輪（畫面停在這輪結算當下的陣容） */
+  const startRound = (r: QueuedRound) => {
+    playingRef.current = true;
+    currentRoundGameRef.current = r.game;
+    setPlaybackActive(true);
+    setPlaybackBase(r.game);
+    setHpOverride(r.start);
+    playAttackSequence(r.groups, r.start, r.game);
   };
 
   // 用 layout effect：在畫面更新前先把體力停在攻擊前，避免最終體力閃一下
@@ -288,10 +341,15 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         if (b) start[t.uid] = { hp: b.hp, fainted: b.fainted };
       }
     }
-    setPlaybackActive(true);
-    setHpOverride(start);
-    const raf = window.requestAnimationFrame(() => playAttackSequence(groupBySpeed(attacks), start, game));
-    return () => window.cancelAnimationFrame(raf);
+    const round_: QueuedRound = { groups: groupBySpeed(attacks), start, game };
+    // 上一輪還在播（雙方都很快出招）：排隊，等上一輪的攻擊與擊倒播完再播，不要中途打斷
+    if (playingRef.current) {
+      queuedRoundsRef.current.push(round_);
+      return;
+    }
+    // 直接開始播放（畫面已更新，卡片位置讀得到）。不放在 requestAnimationFrame 裡：
+    // 下一次房間更新會觸發 cleanup，把還沒執行的播放取消掉，整輪攻擊動畫就不見了。
+    startRound(round_);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.lastLog]);
 
@@ -312,6 +370,13 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
     setPendingMove(null);
     setConfirm(null);
   }, [game.round, view.phase]);
+
+  // 新一輪結果剛到、還沒開始播放（同一次畫面更新中）：場地登場也要先等
+  const newLogRound = logRound(view.lastLog);
+  const pendingPlayback =
+    newLogRound !== null &&
+    (playedRoundRef.current === null || newLogRound > playedRoundRef.current) &&
+    extractAttacks(view.lastLog ?? []).length > 0;
 
   const myBeast = aliveActive(me);
   const canAct = view.phase === 'battle' && !!myBeast && !mySeat.ready;
@@ -362,15 +427,16 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const teamLabel = (t: TeamId) => (view.mode === '1v1' ? game.players.find((p) => p.team === t)!.name : TEAM_NAME[t]);
 
   return (
-    <div className="battle" style={fieldBackdrop(game)}>
-      <FieldReveal game={game} delay={clash ? 650 : 250} />
+    <div className="battle" style={fieldBackdrop(shown)}>
+      {/* 場地跟著畫面上的陣容走；攻擊播放中先不展開（登場空檔例外） */}
+      <FieldReveal game={shown} delay={clash ? 650 : 250} hold={(playbackActive && !interlude) || pendingPlayback} />
       {atkAnims.map((a) => (
         <AttackOverlay key={a.id} anim={a} />
       ))}
       <div className="hud">
         <KoMeter label={teamLabel(foes[0].team)} count={koCount(shown, foes[0].team)} need={need} foe />
         <div className="round-badge" key={game.round}>
-          <span>第 {game.round} 輪</span>
+          <span>第 {shown.round} 輪</span>
           {secs !== null && view.phase !== 'ended' && <b className={secs <= 15 ? 'urgent' : ''}>{secs}</b>}
           {(import.meta as { env?: { DEV?: boolean } }).env?.DEV && myBeast && aliveFoes.length > 0 && (
             <button

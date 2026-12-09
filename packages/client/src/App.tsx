@@ -8,6 +8,11 @@ import Lead from './screens/Lead';
 import Battle from './screens/Battle';
 import Rules from './screens/Rules';
 
+function screenKey(view: RoomView | null): string {
+  if (!view) return 'home';
+  return view.phase === 'battle' || view.phase === 'replace' || view.phase === 'ended' ? 'battle' : view.phase;
+}
+
 export default function App() {
   const [view, setView] = useState<RoomView | null>(null);
   const [connected, setConnected] = useState(socket.connected);
@@ -83,7 +88,8 @@ export default function App() {
       )}
       {!connected && <div className="offline">連線中斷，重新連線中…</div>}
       <main className="stage">
-        <div className="screen" key={view ? view.phase : 'home'}>
+        {/* 對戰、替補、結束共用同一個畫面：擊倒後切到替補階段時不重建，攻擊動畫才會播完 */}
+        <div className="screen" key={screenKey(view)}>
           {screen}
         </div>
       </main>
