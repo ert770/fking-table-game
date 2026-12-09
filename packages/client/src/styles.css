@@ -2883,3 +2883,386 @@ p {
     transform: translate(-50%, -46px) scale(0.95);
   }
 }
+
+/* 全幅插畫卡面：透明疊字、柔和陰影與雙線外框 */
+.bcard {
+  position: relative;
+  display: block;
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+  isolation: isolate;
+  border: 2px solid var(--ink);
+  border-radius: calc(var(--w) * 0.07);
+  background: var(--ink);
+  box-shadow: 0 4px 12px rgba(28, 26, 23, 0.22);
+  font-size: calc(var(--w) * 0.068);
+}
+.bcard.size-sm {
+  font-size: calc(var(--w) * 0.15);
+}
+.bcard::before {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  inset: 4px;
+  border: 1px solid rgba(250, 246, 236, 0.9);
+  border-radius: calc(var(--w) * 0.07 - 4px);
+  box-shadow: inset 0 0 0 1px rgba(33, 28, 22, 0.35);
+  pointer-events: none;
+}
+.bcard::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(20, 16, 12, 0.08), transparent 25%, transparent 48%, rgba(20, 16, 12, 0.3));
+  pointer-events: none;
+}
+.bcard-art {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  flex: none;
+  min-height: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+  background: #d7c9ad;
+}
+.bcard.full .bcard-art {
+  aspect-ratio: auto;
+}
+.bcard-art .art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bcard-art .glyph {
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 8px rgba(250, 246, 236, 0.9);
+}
+.bcard-top {
+  position: absolute;
+  z-index: 3;
+  top: 5%;
+  left: 6%;
+  right: 6%;
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 8px rgba(250, 246, 236, 0.9);
+}
+.bcard-top .bcard-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 1.32em;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.bcard-top .bcard-hp {
+  color: var(--fire);
+  font-size: 1.18em;
+  font-weight: 900;
+}
+.bcard-top .bcard-hp small {
+  color: var(--fire);
+}
+.bcard-top .seal {
+  flex: 0 0 auto;
+  border: 1px solid #fff5df;
+  border-radius: 50%;
+  transform: none;
+}
+.bcard-item {
+  position: absolute;
+  z-index: 3;
+  top: 14%;
+  bottom: auto;
+  left: 6%;
+  max-width: 88%;
+  padding: 0.08em 0.35em;
+  color: var(--ink);
+  background: none;
+  border: 1px solid rgba(33, 28, 22, 0.4);
+  border-radius: 999px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 6px rgba(250, 246, 236, 0.9);
+}
+.hp-track {
+  position: absolute;
+  z-index: 3;
+  top: 13%;
+  left: 6%;
+  right: 6%;
+  height: 4px;
+  min-height: 3px;
+  border: 1px solid rgba(28, 26, 23, 0.8);
+  background: rgba(250, 246, 236, 0.8);
+}
+.hp-fill {
+  border-right: 1px solid rgba(28, 26, 23, 0.7);
+}
+.bcard-full-info {
+  position: absolute;
+  z-index: 2;
+  right: 5%;
+  bottom: 4.5%;
+  left: 5%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  max-height: 75%;
+  overflow: hidden;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 7px rgba(250, 246, 236, 0.92);
+}
+.bcard-sub {
+  padding-bottom: 0.16em;
+  color: #4b4033;
+  font-size: 0.76em;
+  font-style: italic;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(33, 28, 22, 0.42);
+}
+.bcard-moves {
+  flex: none;
+  justify-content: flex-end;
+  gap: 0.08em;
+  margin: 0;
+  padding: 0;
+}
+.bcard-moves li {
+  min-height: 2.05em;
+  gap: 0.25em;
+  border-bottom: 1px solid rgba(33, 28, 22, 0.2);
+}
+.bm-cost {
+  width: 2em;
+}
+.bm-cost i {
+  flex: 0 0 auto;
+  background: radial-gradient(circle at 35% 35%, #4a4438, var(--ink));
+  border: 1px solid rgba(250, 246, 236, 0.8);
+}
+.bm-cost i.free {
+  background: transparent;
+  border: 1.5px solid var(--ink-soft);
+  outline: none;
+}
+.bm-name {
+  color: var(--ink);
+  font-size: 1em;
+  font-weight: 900;
+}
+.bm-name small {
+  overflow: hidden;
+  color: #4b4033;
+  font-size: 0.72em;
+  font-weight: 600;
+}
+.bm-name small .seal {
+  border: 1px solid #fff5df;
+}
+.bm-power {
+  color: var(--ink);
+  font-size: 1.5em;
+  font-weight: 800;
+}
+.bcard-stats {
+  color: var(--ink-2);
+  font-size: 0.94em;
+  font-weight: 800;
+}
+.bcard-stats b {
+  color: var(--ink);
+}
+.bcard-stats .up,
+.bcard-stats .down {
+  color: var(--good);
+}
+.bcard-stats .down {
+  color: var(--seal);
+}
+.bcard.full .bcard-stats {
+  padding-top: 0.12em;
+  border-top: 1px solid rgba(33, 28, 22, 0.25);
+}
+.bcard-field {
+  padding: 0.12em 0;
+  color: var(--ink-2);
+  background: none;
+  border-radius: 0;
+  font-size: 0.76em;
+  font-weight: 800;
+}
+.bcard-runtime-info {
+  position: absolute;
+  z-index: 2;
+  right: 6%;
+  bottom: 6%;
+  left: 6%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  color: var(--ink-2);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 7px rgba(250, 246, 236, 0.92);
+}
+.bcard-runtime-info .bcard-stats {
+  border: 0;
+  padding: 0;
+}
+.bcard-runtime-info .pips {
+  gap: 0.25em;
+}
+.bcard-runtime-info .pips i {
+  border-color: var(--ink-2);
+  outline: none;
+}
+.bcard-status {
+  gap: 0.18em;
+}
+.chip {
+  border: 1px solid rgba(28, 26, 23, 0.85);
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+}
+.bcard-badge {
+  z-index: 6;
+  box-shadow: none;
+  border: 1px solid #fff5df;
+}
+.bcard.selected,
+.icard.selected {
+  outline: 3px solid var(--seal);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.bcard.targetable {
+  animation: card-target-outline 1s ease-in-out infinite;
+}
+@keyframes card-target-outline {
+  50% { outline: 4px solid var(--seal); outline-offset: 3px; }
+}
+.ko-stamp {
+  z-index: 6;
+  text-shadow: 0 0 2px var(--paper-light);
+}
+.float {
+  z-index: 6;
+  text-shadow: 0 0 3px var(--paper-light), 0 0 6px var(--paper-light);
+}
+
+/* 道具卡同樣使用滿版插畫與透明疊字 */
+.icard {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  padding: 0;
+  overflow: visible;
+  isolation: isolate;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--ink);
+  box-shadow: 0 2px 8px rgba(28, 26, 23, 0.2);
+}
+.icard::before {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  inset: 4px;
+  border: 1px solid rgba(250, 246, 236, 0.9);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px rgba(33, 28, 22, 0.35);
+  pointer-events: none;
+}
+.icard::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(20, 16, 12, 0.08), transparent 30%, transparent 55%, rgba(20, 16, 12, 0.3));
+  pointer-events: none;
+}
+.icard-art {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  height: auto;
+  aspect-ratio: auto;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+}
+.icard-art .art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.icard-art .glyph {
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 8px rgba(250, 246, 236, 0.9);
+}
+.icard-top {
+  position: absolute;
+  z-index: 3;
+  top: 5%;
+  right: 6%;
+  left: 6%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15em 0.5em;
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 8px rgba(250, 246, 236, 0.9);
+}
+.icard-name {
+  color: var(--ink);
+  font-size: clamp(1.05rem, 5vw, 1.4rem);
+  font-weight: 900;
+}
+.icard-tag {
+  position: static;
+  padding: 0;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  writing-mode: horizontal-tb;
+}
+.icard-info {
+  position: absolute;
+  z-index: 2;
+  right: 6%;
+  bottom: 6%;
+  left: 6%;
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 7px rgba(250, 246, 236, 0.92);
+}
+.icard-desc {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.icard .bcard-badge {
+  z-index: 6;
+}
