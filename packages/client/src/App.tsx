@@ -49,7 +49,7 @@ export default function App() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
+    const t = setTimeout(() => setToast(null), 3000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -60,7 +60,7 @@ export default function App() {
   };
 
   let screen;
-  if (!view) screen = <Home onError={setToast} />;
+  if (!view) screen = <Home onError={setToast} onRules={() => setShowRules(true)} />;
   else if (view.phase === 'lobby') screen = <Lobby view={view} onError={setToast} />;
   else if (view.phase === 'draft') screen = <Draft view={view} onError={setToast} />;
   else if (view.phase === 'lead') screen = <Lead view={view} onError={setToast} />;
@@ -68,27 +68,24 @@ export default function App() {
 
   return (
     <div className="app">
-      <header className="topbar">
-        <h1>山海異獸對戰</h1>
-        <div className="topbar-right">
-          {view && (
-            <span className="room-code">
-              房間 <b>{view.code}</b> · {view.mode === '1v1' ? '1 對 1' : '2 對 2'}
-            </span>
-          )}
-          <button className="ghost" onClick={() => setShowRules(true)}>
-            規則
+      {view && (
+        <header className="topbar">
+          <button className="icon-btn" onClick={leave} aria-label="離開房間">
+            ‹
           </button>
-          {view && (
-            <button className="ghost" onClick={leave}>
-              離開
-            </button>
-          )}
-          {!connected && <span className="offline">連線中斷，重新連線中…</span>}
+          <span className="topbar-title">
+            房間 <b>{view.code}</b> · {view.mode === '1v1' ? '1 對 1' : '2 對 2'}
+          </span>
+          <button className="icon-btn" onClick={() => setShowRules(true)} aria-label="規則">
+            ?
+          </button>
+        </header>
+      )}
+      {!connected && <div className="offline">連線中斷，重新連線中…</div>}
+      <main className="stage">
+        <div className="screen" key={view ? view.phase : 'home'}>
+          {screen}
         </div>
-      </header>
-      <main>
-        <div className="screen">{screen}</div>
       </main>
       {showRules && <Rules onClose={() => setShowRules(false)} />}
       {toast && <div className="toast">{toast}</div>}

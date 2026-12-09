@@ -19,12 +19,7 @@ export interface SeatView {
 export interface RoomView {
   code: string;
   mode: Mode;
-  tutorial: boolean;
   phase: RoomPhase;
-  /** 示範回合進行中 */
-  inTutorialRound: boolean;
-  /** 示範回合已結束（正式開戰前的選首發） */
-  tutorialDone: boolean;
   seats: SeatView[];
   you: string;
   /** 只有自己的候選卡 */
@@ -44,7 +39,7 @@ export interface DraftPick {
 
 export interface ClientToServer {
   createRoom: (
-    p: { name: string; mode: Mode; tutorial: boolean; token: string },
+    p: { name: string; mode: Mode; token: string },
     cb: (r: { ok: true; code: string } | { ok: false; error: string }) => void,
   ) => void;
   joinRoom: (

@@ -11,7 +11,6 @@ import {
   fixedDice,
   getBeast,
   mulberry32,
-  resetForRealGame,
   resolveRound,
   startBattle,
   statOf,
@@ -386,15 +385,6 @@ describe('開局（7）', () => {
       expect(Math.max(...total.values())).toBeLessThanOrEqual(2);
     }
     expect(dealCandidates(2, ITEMS.map((i) => i.id), mulberry32(1))).toHaveLength(2);
-  });
-
-  it('示範回合後重設狀態但保留隊伍與道具', () => {
-    const s = duel(['zhuyan', 'kui', 'jingwei'], ['kui', 'kui', 'kui'], [['bowei'], []]);
-    s.players[0].beasts[0].hp = 3;
-    s.players[0].beasts[0].resource = 1;
-    const r = resetForRealGame(s);
-    expect(r.players[0].beasts[0]).toMatchObject({ hp: 26, resource: 6, itemId: 'bowei', cardId: 'zhuyan' });
-    expect(r.players[0].activeIdx).toBe(null);
   });
 
   it('道具只在裝備者身上生效', () => {

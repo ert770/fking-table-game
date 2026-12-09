@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { RULES, getBeast, getItem, type RoomView } from '@shanhai/shared';
 import { socket } from '../socket';
-import { BeastCardFull, ItemCardView } from '../components/BeastCard';
+import { BeastCard, CardDetail, ItemCard } from '../components/Card';
 import { WaitingFor } from './Lead';
 
 export default function Draft({ view, onError }: { view: RoomView; onError: (m: string) => void }) {
@@ -9,6 +9,7 @@ export default function Draft({ view, onError }: { view: RoomView; onError: (m: 
   const [items, setItems] = useState<(string | null)[]>([null, null, null]);
   const [slot, setSlot] = useState(0);
   const [step, setStep] = useState<'beasts' | 'items'>('beasts');
+  const [detail, setDetail] = useState<string | null>(null);
   const me = view.seats.find((s) => s.id === view.you)!;
   const n = RULES.teamSize;
 
@@ -19,82 +20,103 @@ export default function Draft({ view, onError }: { view: RoomView; onError: (m: 
     setBeasts((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < n ? [...cur, id] : cur));
 
   const assignItem = (id: string) => {
-    setItems((cur) => {
-      const next = cur.map((x) => (x === id ? null : x));
-      next[slot] = cur[slot] === id ? null : id;
-      return next;
-    });
-    const nextEmpty = items.findIndex((x, i) => i !== slot && x === null);
-    if (items[slot] === null && nextEmpty >= 0) setSlot(nextEmpty);
+    const next = items.map((x) => (x === id ? null : x));
+    next[slot] = items[slot] === id ? null : id;
+    setItems(next);
+    const empty = next.findIndex((x) => x === null);
+    if (empty >= 0) setSlot(empty);
   };
 
-  const submit = () => {
+  const submit = () =>
     socket.emit('submitDraft', { beasts, items: items as string[] }, (r) => {
       if (!r.ok && r.error) onError(r.error);
     });
-  };
 
   if (step === 'beasts') {
     return (
       <div className="draft">
-        <div className="phase-title">
-          <h2>步驟 1／2：從 8 張候選中選出 {n} 隻大型異獸</h2>
-          <div>
-            已選 {beasts.length} / {n}
-            <button className="primary" disabled={beasts.length !== n} onClick={() => setStep('items')}>
-              下一步：裝備小型異獸
-            </button>
-          </div>
+        <div className="step-head">
+          <span className="step-no">1 / 2</span>
+          <h2>選出 {n} 隻大型異獸</h2>
+          <p className="muted">點卡片選擇，點「詳情」查看招式</p>
         </div>
         <div className="card-grid">
-          {view.draft.beasts.map((id) => (
-            <BeastCardFull
-              key={id}
-              card={getBeast(id)}
-              selected={beasts.includes(id)}
-              badge={beasts.includes(id) ? `${beasts.indexOf(id) + 1}` : undefined}
-              onClick={() => toggleBeast(id)}
-            />
+          {view.draft.beasts.map((id, i) => (
+            <div key={id} className="grid-cell">
+              <BeastCard
+                cardId={id}
+                anim="deal"
+                delay={i * 70}
+                selected={beasts.includes(id)}
+                badge={beasts.includes(id) ? String(beasts.indexOf(id) + 1) : undefined}
+                onClick={() => toggleBeast(id)}
+              />
+              <button className="link small" onClick={() => setDetail(id)}>
+                詳情
+              </button>
+            </div>
           ))}
         </div>
+        <div className="bottom-bar">
+          <div className="picked-row">
+            {Array.from({ length: n }, (_, i) => (
+              <span key={i} className={`picked ${beasts[i] ? 'on' : ''}`}>
+                {beasts[i] ? getBeast(beasts[i]).name : '—'}
+              </span>
+            ))}
+          </div>
+          <button className="btn primary wide big" disabled={beasts.length !== n} onClick={() => setStep('items')}>
+            下一步：裝備道具
+          </button>
+        </div>
+        {detail && <CardDetail cardId={detail} onClose={() => setDetail(null)} />}
       </div>
     );
   }
 
   return (
     <div className="draft">
-      <div className="phase-title">
-        <h2>步驟 2／2：替每隻大型異獸裝備一隻小型異獸</h2>
-        <div>
-          <button className="ghost" onClick={() => setStep('beasts')}>
-            上一步
-          </button>
-          <button className="primary" disabled={items.some((x) => !x)} onClick={submit}>
-            確定隊伍
-          </button>
-        </div>
+      <div className="step-head">
+        <span className="step-no">2 / 2</span>
+        <h2>為每隻異獸裝備一隻小型異獸</h2>
+        <p className="muted">先點上方的異獸，再點下方的道具</p>
       </div>
-      <div className="slots">
+      <div className="equip-slots">
         {beasts.map((b, i) => (
-          <button key={b} className={`slot ${slot === i ? 'on' : ''}`} onClick={() => setSlot(i)}>
-            <b>{getBeast(b).name}</b>
-            <span>{items[i] ? `🐾 ${getItem(items[i]!).name}` : '（點下方道具裝備）'}</span>
+          <button
+            key={b}
+            className={`equip-slot el-${getBeast(b).element} ${slot === i ? 'on' : ''}`}
+            aria-pressed={slot === i}
+            aria-label={`${getBeast(b).name}：${items[i] ? getItem(items[i]!).name : '尚未裝備'}`}
+            onClick={() => setSlot(i)}
+          >
+            <span className="es-name">{getBeast(b).name}</span>
+            <span className={`es-item ${items[i] ? 'has' : ''}`}>{items[i] ? getItem(items[i]!).name : '＋ 道具'}</span>
           </button>
         ))}
       </div>
       <div className="card-grid items">
-        {view.draft.items.map((id) => {
+        {view.draft.items.map((id, i) => {
           const at = items.indexOf(id);
           return (
-            <ItemCardView
+            <ItemCard
               key={id}
-              item={getItem(id)}
+              itemId={id}
+              delay={i * 60}
               selected={at >= 0}
               badge={at >= 0 ? getBeast(beasts[at]).name : undefined}
               onClick={() => assignItem(id)}
             />
           );
         })}
+      </div>
+      <div className="bottom-bar row">
+        <button className="btn" onClick={() => setStep('beasts')}>
+          上一步
+        </button>
+        <button className="btn primary big grow" disabled={items.some((x) => !x)} onClick={submit}>
+          確定隊伍
+        </button>
       </div>
     </div>
   );

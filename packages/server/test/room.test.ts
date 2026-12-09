@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { aliveActive, getBeast, mulberry32, moveCost, type RoomView } from '@shanhai/shared';
 import { Room } from '../src/room';
 
-function setup(mode: '1v1' | '2v2', tutorial = false, seed = 7) {
-  const room = new Room('TEST', mode, tutorial, () => {}, mulberry32(seed));
+function setup(mode: '1v1' | '2v2', seed = 7) {
+  const room = new Room('TEST', mode, () => {}, mulberry32(seed));
   const tokens = mode === '1v1' ? ['t1', 't2'] : ['t1', 't2', 't3', 't4'];
   tokens.forEach((t, i) => expect(room.join(t, `玩家${i + 1}`).ok).toBe(true));
   return { room, tokens };
@@ -52,7 +52,7 @@ function playToEnd(room: Room, tokens: string[], maxSteps = 500) {
 
 describe('Room 流程', () => {
   it('人數不足不能開始；只有房主能開始', () => {
-    const room = new Room('X', '1v1', false, () => {});
+    const room = new Room('X', '1v1', () => {});
     room.join('a', 'A');
     expect(room.start('a').ok).toBe(false);
     room.join('b', 'B');
@@ -90,7 +90,7 @@ describe('Room 流程', () => {
 
   it('1v1 可以完整打完一局', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
-      const { room, tokens } = setup('1v1', false, seed);
+      const { room, tokens } = setup('1v1', seed);
       room.start('t1');
       draftAll(room, tokens);
       playToEnd(room, tokens);
@@ -102,7 +102,7 @@ describe('Room 流程', () => {
 
   it('2v2 可以完整打完一局', () => {
     for (const seed of [11, 12, 13]) {
-      const { room, tokens } = setup('2v2', false, seed);
+      const { room, tokens } = setup('2v2', seed);
       expect(room.seats.filter((s) => s.team === 0)).toHaveLength(2);
       room.start('t1');
       draftAll(room, tokens);
@@ -110,26 +110,6 @@ describe('Room 流程', () => {
       expect(room.phase).toBe('ended');
       room.dispose();
     }
-  });
-
-  it('新手示範回合結束後重設並重新選首發', () => {
-    const { room, tokens } = setup('1v1', true);
-    room.start('t1');
-    draftAll(room, tokens);
-    for (const t of tokens) room.submitLead(t, 0);
-    expect(room.inTutorialRound).toBe(true);
-    const g = room.game!;
-    for (const t of tokens) {
-      const me = room.seatByToken(t)!;
-      const p = g.players.find((x) => x.id === me.id)!;
-      const enemy = g.players.find((x) => x.team !== p.team)!;
-      room.submitAction(t, { type: 'move', moveId: getBeast(p.beasts[0].cardId).moves[0].id, targetPlayerId: enemy.id });
-    }
-    expect(room.phase).toBe('lead');
-    expect(room.inTutorialRound).toBe(false);
-    expect(room.viewFor('t1')!.tutorialDone).toBe(true);
-    expect(room.game!.players.every((p) => p.beasts.every((b) => b.hp === b.maxHp && b.resource === 6))).toBe(true);
-    room.dispose();
   });
 
   it('斷線逾時判該隊落敗；重連則恢復', () => {

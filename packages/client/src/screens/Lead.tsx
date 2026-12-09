@@ -1,54 +1,72 @@
-import { getBeast, getItem, type RoomView } from '@shanhai/shared';
+import { useState } from 'react';
+import { getBeast, type RoomView } from '@shanhai/shared';
 import { socket } from '../socket';
-import { BeastCardFull, ItemCardView } from '../components/BeastCard';
+import { BeastCard, CardDetail } from '../components/Card';
 
 export function WaitingFor({ view, what }: { view: RoomView; what: string }) {
   const pending = view.seats.filter((s) => !s.ready).map((s) => s.name);
   return (
-    <div className="panel center waiting">
+    <div className="waiting-screen">
       <div className="spinner" />
       <div>已送出，等待{what}…</div>
-      {pending.length > 0 && <div className="muted">尚未完成：{pending.join('、')}</div>}
+      {pending.length > 0 && <div className="muted small">尚未完成：{pending.join('、')}</div>}
     </div>
   );
 }
 
 export default function Lead({ view, onError }: { view: RoomView; onError: (m: string) => void }) {
+  const [pick, setPick] = useState<number | null>(null);
+  const [detail, setDetail] = useState<number | null>(null);
   const me = view.seats.find((s) => s.id === view.you)!;
   const player = view.game?.players.find((p) => p.id === view.you);
   if (!player) return null;
+  if (me.ready) return <WaitingFor view={view} what="其他玩家暗選首發" />;
 
-  const pick = (idx: number) =>
-    socket.emit('submitLead', idx, (r) => {
+  const submit = () => {
+    if (pick === null) return;
+    socket.emit('submitLead', pick, (r) => {
       if (!r.ok && r.error) onError(r.error);
     });
+  };
 
   return (
     <div className="lead">
-      {me.ready ? (
-        <WaitingFor view={view} what="其他玩家暗選首發" />
-      ) : (
-        <div className="phase-title">
-          {view.tutorialDone && (
-            <div className="panel notice">示範回合結束！所有異獸狀態已重設，請重新暗選首發，正式開戰。</div>
-          )}
-          <h2>暗選首隻出戰異獸</h2>
-          <div className="muted">所有人選好後同時揭曉，登場時會啟動牠的場地效果與道具效果。</div>
-        </div>
-      )}
-      <div className="card-grid">
+      <div className="step-head">
+        <h2>暗選首隻出戰異獸</h2>
+        <p className="muted">所有人選好後同時揭曉，登場時啟動場地與道具效果</p>
+      </div>
+      <div className="lead-row">
         {player.beasts.map((b, i) => (
-          <div key={b.uid} className="lead-col">
-            <BeastCardFull card={getBeast(b.cardId)} />
-            {b.itemId && <ItemCardView item={getItem(b.itemId)} badge="裝備" />}
-            {!me.ready && (
-              <button className="primary" onClick={() => pick(i)}>
-                派出 {getBeast(b.cardId).name}
-              </button>
-            )}
+          <div key={b.uid} className="grid-cell">
+            <BeastCard
+              cardId={b.cardId}
+              inst={b}
+              game={view.game!}
+              size="md"
+              anim="deal"
+              delay={i * 120}
+              selected={pick === i}
+              onClick={() => setPick(i)}
+            />
+            <button className="link small" onClick={() => setDetail(i)}>
+              詳情
+            </button>
           </div>
         ))}
       </div>
+      <div className="bottom-bar">
+        <button className="btn primary wide big" disabled={pick === null} onClick={submit}>
+          {pick === null ? '選擇一隻異獸' : `派出 ${getBeast(player.beasts[pick].cardId).name}`}
+        </button>
+      </div>
+      {detail !== null && (
+        <CardDetail
+          cardId={player.beasts[detail].cardId}
+          inst={player.beasts[detail]}
+          game={view.game!}
+          onClose={() => setDetail(null)}
+        />
+      )}
     </div>
   );
 }

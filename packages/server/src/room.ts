@@ -6,7 +6,6 @@ import {
   createGame,
   dealCandidates,
   defaultAction,
-  resetForRealGame,
   resolveRound,
   startBattle,
   validateAction,
@@ -45,7 +44,7 @@ export function randomCode(rng: Rng = Math.random): string {
 
 /**
  * 一個房間的完整狀態機：
- * lobby → draft → lead →（示範回合）→ battle ⇄ replace → ended
+ * lobby → draft → lead → battle ⇄ replace → ended
  * 所有秘密選擇（候選卡、首發、行動）都只存在伺服器，直到全員送出才結算。
  */
 export class Room {
@@ -54,7 +53,6 @@ export class Room {
   phase: RoomPhase = 'lobby';
   game: GameState | null = null;
   deadline: number | null = null;
-  inTutorialRound = false;
   endReason?: string;
 
   private candidates = new Map<string, { beasts: string[]; items: string[] }>();
@@ -67,7 +65,6 @@ export class Room {
   constructor(
     public code: string,
     public mode: Mode,
-    public tutorial: boolean,
     private onChange: (room: Room) => void,
     private rng: Rng = Math.random,
   ) {}
@@ -217,13 +214,11 @@ export class Room {
     if (this.leads.size === this.seats.length) {
       const r = startBattle(this.game, Object.fromEntries(this.leads));
       this.game = r.state;
-      this.inTutorialRound = this.tutorial && !this.tutorialDone;
       this.enterBattlePhase();
     }
     return ok;
   }
 
-  tutorialDone = false;
 
   // ───────── 對戰 ─────────
 
@@ -259,13 +254,6 @@ export class Room {
     const r = resolveRound(game, acts, this.rng);
     this.game = r.state;
 
-    if (this.inTutorialRound) {
-      this.inTutorialRound = false;
-      this.tutorialDone = true;
-      this.game = resetForRealGame(this.game);
-      this.enterLeadPhase();
-      return;
-    }
     if (this.game.phase === 'ended') {
       this.phase = 'ended';
       this.clearTimer();
@@ -331,7 +319,6 @@ export class Room {
     this.phase = 'lobby';
     this.game = null;
     this.endReason = undefined;
-    this.tutorialDone = false;
     this.candidates.clear();
     return ok;
   }
@@ -361,10 +348,7 @@ export class Room {
     return {
       code: this.code,
       mode: this.mode,
-      tutorial: this.tutorial,
       phase: this.phase,
-      inTutorialRound: this.inTutorialRound,
-      tutorialDone: this.tutorialDone,
       seats: this.seats.map((s) => ({
         id: s.id,
         name: s.name,
