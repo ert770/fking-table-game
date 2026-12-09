@@ -32,10 +32,10 @@ function broadcast(room: Room) {
   }
 }
 
-function newRoom(mode: '1v1' | '2v2', tutorial: boolean): Room {
+function newRoom(mode: '1v1' | '2v2'): Room {
   let code = randomCode();
   while (store.get(code)) code = randomCode();
-  const room = new Room(code, mode, tutorial, broadcast);
+  const room = new Room(code, mode, broadcast);
   store.set(room);
   return room;
 }
@@ -61,9 +61,9 @@ io.on('connection', (socket) => {
     return r;
   };
 
-  socket.on('createRoom', ({ name, mode, tutorial, token }, cb) => {
+  socket.on('createRoom', ({ name, mode, token }, cb) => {
     if (!token || (mode !== '1v1' && mode !== '2v2')) return cb({ ok: false, error: '參數錯誤' });
-    const room = newRoom(mode, !!tutorial);
+    const room = newRoom(mode);
     room.join(token, name);
     bind(socket, room.code, token);
     cb({ ok: true, code: room.code });
@@ -100,9 +100,6 @@ io.on('connection', (socket) => {
   );
   socket.on('submitReplacement', (idx, cb) =>
     cb(withRoom((room, token) => room.submitReplacement(token, idx)) ?? { ok: false }),
-  );
-  socket.on('chat', ({ text, channel }) =>
-    withRoom((room, token) => room.addChat(token, String(text ?? ''), channel === 'team' ? 'team' : 'all')),
   );
   socket.on('rematch', () => withRoom((room, token) => room.rematch(token)));
 

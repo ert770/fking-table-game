@@ -85,23 +85,3 @@ export function startBattle(input: GameState, leads: Record<string, number>): { 
   state.phase = 'battle';
   return { state, log };
 }
-
-/** 新手示範回合後：保留隊伍與裝備，其餘狀態重設 */
-export function resetForRealGame(input: GameState): GameState {
-  const state: GameState = structuredClone(input);
-  state.round = 1;
-  state.fields = [];
-  state.phase = 'battle';
-  state.pendingReplacements = [];
-  state.winner = null;
-  for (const p of state.players) {
-    p.activeIdx = null;
-    for (const b of p.beasts) {
-      b.hp = b.maxHp;
-      b.resource = RULES.startResource;
-      b.statuses = [];
-      b.fainted = false;
-    }
-  }
-  return state;
-}

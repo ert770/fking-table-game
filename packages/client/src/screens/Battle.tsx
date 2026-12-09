@@ -4,12 +4,12 @@ import {
   RULES,
   aliveActive,
   computeDamage,
-  describeLog,
   getBeast,
   hitThreshold,
   koCount,
   moveCost,
   type Action,
+  type BeastInstance,
   type GameState,
   type Move,
   type PlayerState,
@@ -17,7 +17,8 @@ import {
   type TeamId,
 } from '@shanhai/shared';
 import { socket } from '../socket';
-import { BeastInBattle, BenchChip, ElementTag, describeEffects } from '../components/BeastCard';
+import { BeastCard, CardDetail, ElementSeal, TARGET_TEXT, describeEffects } from '../components/Card';
+import { useHpFloats, type Float } from '../hooks/useHpFloats';
 import { TEAM_NAME } from './Lobby';
 
 function useCountdown(deadline: number | null) {
@@ -27,8 +28,11 @@ function useCountdown(deadline: number | null) {
     const t = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(t);
   }, [deadline]);
-  return deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
+  // 用戶端與伺服器時鐘可能有誤差，顯示值不超過時限
+  return deadline ? Math.min(RULES.actionTimeoutSec, Math.max(0, Math.ceil((deadline - now) / 1000))) : null;
 }
+
+type Confirm = { kind: 'switch' | 'replace'; idx: number };
 
 export default function Battle({ view, onError }: { view: RoomView; onError: (m: string) => void }) {
   const game = view.game!;
@@ -37,23 +41,40 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const allies = game.players.filter((p) => p.team === me.team);
   const foes = game.players.filter((p) => p.team !== me.team);
   const secs = useCountdown(view.deadline);
-  const teamName = (t: TeamId) =>
-    view.mode === '1v1' ? game.players.find((p) => p.team === t)!.name : TEAM_NAME[t];
+  const floats = useHpFloats(game);
+  const need = RULES.koToWin[view.mode];
 
   const [pendingMove, setPendingMove] = useState<Move | null>(null);
-  useEffect(() => setPendingMove(null), [game.round, view.phase]);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [detail, setDetail] = useState<BeastInstance | null>(null);
+  // 每輪結算後播放一次「交鋒」動畫
+  const [clash, setClash] = useState(false);
+  const [lastRound, setLastRound] = useState(game.round);
+  useEffect(() => {
+    if (game.round === lastRound) return;
+    setLastRound(game.round);
+    setClash(true);
+    const t = setTimeout(() => setClash(false), 650);
+    return () => clearTimeout(t);
+  }, [game.round, lastRound]);
+  useEffect(() => {
+    setPendingMove(null);
+    setConfirm(null);
+  }, [game.round, view.phase]);
+
+  const myBeast = aliveActive(me);
+  const canAct = view.phase === 'battle' && !!myBeast && !mySeat.ready;
+  const mustReplace = view.phase === 'replace' && game.pendingReplacements.includes(me.id) && !mySeat.ready;
+  const aliveFoes = foes.filter((p) => aliveActive(p));
+  const aliveAllies = allies.filter((p) => aliveActive(p));
 
   const send = (action: Action) => {
     socket.emit('submitAction', action, (r) => {
       if (!r.ok && r.error) onError(r.error);
     });
     setPendingMove(null);
+    setConfirm(null);
   };
-
-  const myBeast = aliveActive(me);
-  const canAct = view.phase === 'battle' && !!myBeast && !mySeat.ready;
-  const aliveFoes = foes.filter((p) => aliveActive(p));
-  const aliveAllies = allies.filter((p) => aliveActive(p));
 
   const chooseMove = (m: Move) => {
     if (m.target === 'enemy') {
@@ -64,210 +85,273 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
     send({ type: 'move', moveId: m.id, targetPlayerId: m.target === 'ally' ? me.id : undefined });
   };
 
-  const pickTarget = (p: PlayerState) => {
-    if (!pendingMove) return;
-    const wantEnemy = pendingMove.target === 'enemy';
-    if ((p.team !== me.team) !== wantEnemy || !aliveActive(p)) return;
-    send({ type: 'move', moveId: pendingMove.id, targetPlayerId: p.id });
+  /** 點擊場上的出戰異獸 */
+  const tapActive = (p: PlayerState, b: BeastInstance) => {
+    if (pendingMove && !b.fainted) {
+      const wantEnemy = pendingMove.target === 'enemy';
+      if ((p.team !== me.team) === wantEnemy) return send({ type: 'move', moveId: pendingMove.id, targetPlayerId: p.id });
+      return;
+    }
+    setDetail(b);
   };
 
-  const need = RULES.koToWin[view.mode];
+  /** 點擊備戰異獸 */
+  const tapBench = (p: PlayerState, idx: number) => {
+    const b = p.beasts[idx];
+    if (p.id === me.id && !b.fainted) {
+      if (mustReplace) return setConfirm({ kind: 'replace', idx });
+      if (canAct && !pendingMove) return setConfirm({ kind: 'switch', idx });
+    }
+    setDetail(b);
+  };
+
+  const targeting = (p: PlayerState) =>
+    !!pendingMove && (pendingMove.target === 'enemy' ? p.team !== me.team : p.team === me.team);
+
+  const teamLabel = (t: TeamId) => (view.mode === '1v1' ? game.players.find((p) => p.team === t)!.name : TEAM_NAME[t]);
 
   return (
     <div className="battle">
-      <div className="battle-status panel">
-        <div>
-          <b>第 {game.round} 輪</b>
-          {view.inTutorialRound && <span className="tag">新手示範回合</span>}
+      <div className="hud">
+        <KoMeter label={teamLabel(foes[0].team)} count={koCount(game, foes[0].team)} need={need} foe />
+        <div className="round-badge" key={game.round}>
+          <span>第 {game.round} 輪</span>
+          {secs !== null && view.phase !== 'ended' && <b className={secs <= 15 ? 'urgent' : ''}>{secs}</b>}
         </div>
-        <div className="score">
-          {teamName(me.team)} 擊倒 <b>{koCount(game, me.team)}</b>/{need}　·　{teamName(foes[0].team)} 擊倒{' '}
-          <b>{koCount(game, foes[0].team)}</b>/{need}
-        </div>
-        <FieldBar game={game} />
-        {secs !== null && view.phase !== 'ended' && <div className={`timer ${secs <= 15 ? 'urgent' : ''}`}>⏱ {secs}s</div>}
+        <KoMeter label={teamLabel(me.team)} count={koCount(game, me.team)} need={need} />
       </div>
 
       <Side
-        label={view.mode === '1v1' ? `對手：${foes[0].name}` : `對手：${TEAM_NAME[foes[0].team]}`}
         players={foes}
-        game={game}
         view={view}
-        targeting={pendingMove?.target === 'enemy'}
-        onPick={pickTarget}
-      />
-      <Side
-        label={view.mode === '1v1' ? '你' : `我方：${TEAM_NAME[me.team]}`}
-        players={allies}
         game={game}
-        view={view}
-        targeting={pendingMove?.target === 'ally'}
-        onPick={pickTarget}
-        mine
+        floats={floats}
+        targeting={targeting}
+        onActive={tapActive}
+        onBench={tapBench}
+        clash={clash}
+        foe
       />
 
-      {view.phase === 'battle' && (
-        <div className="panel action-panel">
-          {!myBeast ? (
-            <div className="muted">你的異獸都已倒下，請替隊友加油！</div>
-          ) : mySeat.ready ? (
-            <div className="center">
-              <div className="spinner" /> 已送出行動，等待其他玩家…（
-              {view.seats.filter((s) => !s.ready && game.players.some((p) => p.id === s.id && aliveActive(p))).map((s) => s.name).join('、') || '結算中'}
-              ）
-            </div>
-          ) : pendingMove ? (
-            <div className="center">
-              請點選上方{pendingMove.target === 'enemy' ? '對手' : '己方'}異獸作為「{pendingMove.name}」的目標
-              <button className="ghost" onClick={() => setPendingMove(null)}>
+      <FieldStrip game={game} />
+
+      <Side
+        players={allies}
+        view={view}
+        game={game}
+        floats={floats}
+        targeting={targeting}
+        onActive={tapActive}
+        onBench={tapBench}
+        clash={clash}
+        benchHint={canAct ? '點備戰異獸可換位' : mustReplace ? '點一隻備戰異獸替補上場' : undefined}
+      />
+
+      <div className="sheet">
+        {view.phase === 'ended' ? null : mustReplace ? (
+          <div className="sheet-msg strong">你的異獸倒下了！點上方備戰異獸派出替補</div>
+        ) : view.phase === 'replace' ? (
+          <Waiting text="等待對手派出替補" />
+        ) : !myBeast ? (
+          <div className="sheet-msg">你的異獸都已倒下，替隊友加油！</div>
+        ) : mySeat.ready ? (
+          <Waiting
+            text="已出招，等待其他玩家"
+            names={view.seats
+              .filter((s) => !s.ready && game.players.some((p) => p.id === s.id && aliveActive(p)))
+              .map((s) => s.name)}
+          />
+        ) : pendingMove ? (
+          <div className="sheet-msg">
+            點選{pendingMove.target === 'enemy' ? '對手' : '己方'}異獸作為「{pendingMove.name}」的目標
+            <button className="btn small" onClick={() => setPendingMove(null)}>
+              取消
+            </button>
+          </div>
+        ) : (
+          <div className="move-grid" key={game.round}>
+            {getBeast(myBeast.cardId).moves.map((m) => (
+              <MoveButton key={m.id} game={game} me={me} foes={aliveFoes} move={m} onClick={() => chooseMove(m)} />
+            ))}
+          </div>
+        )}
+      </div>
+
+      {confirm && (
+        <div className="overlay" onClick={() => setConfirm(null)}>
+          <div className="confirm" onClick={(e) => e.stopPropagation()}>
+            <BeastCard cardId={me.beasts[confirm.idx].cardId} inst={me.beasts[confirm.idx]} game={game} size="md" />
+            <p>
+              {confirm.kind === 'switch'
+                ? `換上 ${getBeast(me.beasts[confirm.idx].cardId).name}？這會用掉本輪行動，牠下一輪才能出招。`
+                : `派出 ${getBeast(me.beasts[confirm.idx].cardId).name} 替補上場？`}
+            </p>
+            <div className="row">
+              <button className="btn" onClick={() => setConfirm(null)}>
                 取消
               </button>
+              <button
+                className="btn primary grow"
+                onClick={() => {
+                  if (confirm.kind === 'switch') send({ type: 'switch', toIdx: confirm.idx });
+                  else
+                    socket.emit('submitReplacement', confirm.idx, (r) => {
+                      if (!r.ok && r.error) onError(r.error);
+                      setConfirm(null);
+                    });
+                }}
+              >
+                {confirm.kind === 'switch' ? '換位' : '派出'}
+              </button>
             </div>
-          ) : (
-            <>
-              <h3>選擇 {getBeast(myBeast.cardId).name} 的行動</h3>
-              <div className="move-list">
-                {getBeast(myBeast.cardId).moves.map((m) => (
-                  <MoveButton key={m.id} game={game} me={me} foes={aliveFoes} move={m} onClick={() => chooseMove(m)} disabled={!canAct} />
-                ))}
-              </div>
-              <h3>或換上備戰異獸（消耗本輪行動，依新異獸的速度排序）</h3>
-              <div className="bench-list">
-                {me.beasts.map((b, i) =>
-                  i === me.activeIdx ? null : (
-                    <BenchChip key={b.uid} beast={b} onClick={() => send({ type: 'switch', toIdx: i })} disabled={!canAct} />
-                  ),
-                )}
-              </div>
-            </>
-          )}
-        </div>
-      )}
-
-      {view.phase === 'replace' && (
-        <div className="panel action-panel">
-          {game.pendingReplacements.includes(me.id) && !mySeat.ready ? (
-            <>
-              <h3>你的異獸倒下了！選擇替補上場的異獸</h3>
-              <div className="bench-list">
-                {me.beasts.map((b, i) =>
-                  b.fainted ? null : (
-                    <BenchChip
-                      key={b.uid}
-                      beast={b}
-                      onClick={() =>
-                        socket.emit('submitReplacement', i, (r) => {
-                          if (!r.ok && r.error) onError(r.error);
-                        })
-                      }
-                    />
-                  ),
-                )}
-              </div>
-            </>
-          ) : (
-            <div className="center">
-              <div className="spinner" /> 等待其他玩家選擇替補…
-            </div>
-          )}
+          </div>
         </div>
       )}
 
       {view.phase === 'ended' && (
-        <div className="panel center ended">
-          <h2>
-            {game.winner === 'draw'
-              ? '平手！'
-              : game.winner === me.team
-                ? `🏆 ${view.mode === '1v1' ? '你' : '我方'}獲勝！`
-                : `${teamName(game.winner as TeamId)} 獲勝`}
-          </h2>
-          {view.endReason && <div className="muted">{view.endReason}</div>}
-          {view.seats.find((s) => s.id === view.you)?.isHost ? (
-            <button className="primary" onClick={() => socket.emit('rematch')}>
-              回到房間再來一局
-            </button>
-          ) : (
-            <div className="muted">等待房主重開…</div>
-          )}
+        <div className="overlay">
+          <div className={`result ${game.winner === me.team ? 'win' : game.winner === 'draw' ? 'draw' : 'lose'}`}>
+            <div className="result-seal">{game.winner === 'draw' ? '和' : game.winner === me.team ? '勝' : '敗'}</div>
+            <h2>{game.winner === 'draw' ? '平手' : game.winner === me.team ? '勝利！' : '落敗'}</h2>
+            {view.endReason && <p className="muted">{view.endReason}</p>}
+            {mySeat.isHost ? (
+              <button className="btn primary wide big" onClick={() => socket.emit('rematch')}>
+                再來一局
+              </button>
+            ) : (
+              <p className="muted">等待房主開始下一局…</p>
+            )}
+          </div>
         </div>
       )}
 
-      <BattleLog view={view} teamName={teamName} />
+      {detail && <CardDetail cardId={detail.cardId} inst={detail} game={game} onClose={() => setDetail(null)} />}
     </div>
   );
 }
 
-function FieldBar({ game }: { game: GameState }) {
-  if (game.fields.length === 0) return <div className="fields muted">場地：無</div>;
+function KoMeter({ label, count, need, foe }: { label: string; count: number; need: number; foe?: boolean }) {
   return (
-    <div className="fields">
-      {game.fields.map((f) => (
-        <span key={f.fieldId} className="field-chip" title={FIELD_MAP[f.fieldId].desc}>
-          ⛰ {FIELD_MAP[f.fieldId].name}
-          {f.stacks > 1 && ` ×${f.stacks}`}：{FIELD_MAP[f.fieldId].desc}
-        </span>
-      ))}
+    <div className={`ko-meter ${foe ? 'foe' : 'mine'}`}>
+      <span className="ko-label">{label}</span>
+      <span className="ko-pips">
+        {Array.from({ length: need }, (_, i) => (
+          <i key={i} className={i < count ? 'on' : ''} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+function Waiting({ text, names }: { text: string; names?: string[] }) {
+  return (
+    <div className="sheet-msg">
+      <span className="spinner small" /> {text}
+      {names && names.length > 0 && <span className="muted small">（{names.join('、')}）</span>}
+    </div>
+  );
+}
+
+function FieldStrip({ game }: { game: GameState }) {
+  return (
+    <div className="field-strip">
+      {game.fields.length === 0 ? (
+        <span className="muted small">無場地效果</span>
+      ) : (
+        game.fields.map((f) => (
+          <span key={f.fieldId + f.stacks} className="field-tag">
+            <b>
+              ⛰ {FIELD_MAP[f.fieldId].name}
+              {f.stacks > 1 && ` ×${f.stacks}`}
+            </b>
+            <span>{FIELD_MAP[f.fieldId].desc}</span>
+          </span>
+        ))
+      )}
     </div>
   );
 }
 
 function Side({
-  label,
   players,
-  game,
   view,
+  game,
+  floats,
   targeting,
-  onPick,
-  mine,
+  onActive,
+  onBench,
+  foe,
+  clash,
+  benchHint,
 }: {
-  label: string;
   players: PlayerState[];
-  game: GameState;
   view: RoomView;
-  targeting: boolean;
-  onPick: (p: PlayerState) => void;
-  mine?: boolean;
+  game: GameState;
+  floats: Record<string, Float[]>;
+  targeting: (p: PlayerState) => boolean;
+  onActive: (p: PlayerState, b: BeastInstance) => void;
+  onBench: (p: PlayerState, idx: number) => void;
+  foe?: boolean;
+  clash?: boolean;
+  benchHint?: string;
 }) {
+  const duo = players.length > 1;
   return (
-    <div className={`side ${mine ? 'mine' : 'foe'}`}>
-      <div className="side-label">{label}</div>
-      <div className="side-row">
+    <div className={`side ${foe ? 'foe' : 'mine'} ${duo ? 'duo' : ''}`}>
+      <div className="slots">
         {players.map((p) => {
           const b = p.activeIdx !== null ? p.beasts[p.activeIdx] : null;
           const seat = view.seats.find((s) => s.id === p.id);
+          const bench = (
+            <div className="bench">
+              {p.beasts.map((x, i) =>
+                i === p.activeIdx ? null : (
+                  <BeastCard
+                    key={x.uid}
+                    cardId={x.cardId}
+                    inst={x}
+                    game={game}
+                    size="sm"
+                    floats={floats[x.uid]}
+                    onClick={() => onBench(p, i)}
+                  />
+                ),
+              )}
+            </div>
+          );
           return (
-            <div key={p.id} className="side-player">
-              <div className="player-name">
+            <div key={p.id} className="slot">
+              {foe && bench}
+              <div className="player-tag">
                 {p.name}
                 {p.id === view.you && '（你）'}
-                {seat && !seat.connected && <span className="muted">（離線）</span>}
-                {seat?.ready && view.phase !== 'ended' && <span className="ready-dot">✔ 已選</span>}
+                {seat && !seat.connected && <span className="offline-dot">離線</span>}
+                {seat?.ready && view.phase !== 'ended' && <span className="ready-dot">✓</span>}
               </div>
               {b ? (
-                <BeastInBattle
-                  state={game}
-                  beast={b}
-                  active
-                  highlight={targeting && !b.fainted}
-                  onClick={targeting && !b.fainted ? () => onPick(p) : undefined}
-                />
+                // 外層：登場翻牌（換人時重新掛載）；中層：交鋒衝撞；卡片本身：受擊震動
+                <div className="enter" key={b.uid}>
+                  <div className={clash && !b.fainted ? (foe ? 'lunge-down' : 'lunge-up') : undefined}>
+                    <BeastCard
+                      cardId={b.cardId}
+                      inst={b}
+                      game={game}
+                      size={duo ? 'md' : 'lg'}
+                      targetable={targeting(p) && !b.fainted}
+                      floats={floats[b.uid]}
+                      onClick={() => onActive(p, b)}
+                    />
+                  </div>
+                </div>
               ) : (
-                <div className="muted empty-slot">沒有可出戰的異獸</div>
+                <div className="empty-active">全滅</div>
               )}
-              <div className="bench-mini">
-                {p.beasts.map((x, i) =>
-                  i === p.activeIdx ? null : (
-                    <span key={x.uid} className={`mini ${x.fainted ? 'dead' : ''}`}>
-                      {getBeast(x.cardId).name} {x.fainted ? '✕' : `${x.hp}/${x.maxHp}`}
-                    </span>
-                  ),
-                )}
-              </div>
+              {!foe && bench}
             </div>
           );
         })}
       </div>
+      {benchHint && <div className="bench-hint">{benchHint}</div>}
     </div>
   );
 }
@@ -278,14 +362,12 @@ function MoveButton({
   foes,
   move,
   onClick,
-  disabled,
 }: {
   game: GameState;
   me: PlayerState;
   foes: PlayerState[];
   move: Move;
   onClick: () => void;
-  disabled: boolean;
 }) {
   const b = aliveActive(me)!;
   const cost = moveCost(b, move);
@@ -294,44 +376,41 @@ function MoveButton({
   const affordable = b.resource >= cost;
   const preview =
     move.power > 0
-      ? foes
-          .map((f) => {
-            const t = aliveActive(f)!;
-            const d = computeDamage(game, b, t, move);
-            const tag = d.eff === 'super' ? '↑' : d.eff === 'weak' ? '↓' : '';
-            return `${getBeast(t.cardId).name} ${d.amount}${tag}`;
-          })
-          .join('、')
-      : null;
-  const targetText = { enemy: '單一對手', allEnemies: '對方全體', self: '自己', ally: '己方一隻' }[move.target];
+      ? foes.map((f) => {
+          const t = aliveActive(f)!;
+          const d = computeDamage(game, b, t, move);
+          return { name: getBeast(t.cardId).name, amount: d.amount, eff: d.eff };
+        })
+      : [];
   return (
-    <button className="move-btn" disabled={disabled || !affordable} onClick={onClick}>
-      <div className="move-top">
-        <ElementTag el={move.element} /> <b>{move.name}</b>
-        <span className="cost">{cost > 0 ? `費 ${cost}` : '免費'}</span>
-      </div>
-      <div className="move-meta">
-        {move.power > 0 ? `威力 ${move.power}` : '輔助'} · 命中 {need}+（{pct}%）· {targetText}
-      </div>
-      {move.effects && <div className="move-eff">{describeEffects(move.effects)}</div>}
-      {preview && <div className="move-preview">預估傷害：{preview}</div>}
-      {!affordable && <div className="move-warn">資源不足</div>}
-    </button>
-  );
-}
-
-function BattleLog({ view, teamName }: { view: RoomView; teamName: (t: TeamId) => string }) {
-  return (
-    <div className="panel log">
-      <h3>戰鬥紀錄</h3>
-      <div className="log-lines" key={view.game?.round + view.phase}>
-        {view.lastLog.length === 0 && <div className="muted">尚無紀錄</div>}
-        {view.lastLog.map((e, i) => (
-          <div key={i} className={`log-line log-${e.t}`} style={{ animationDelay: `${Math.min(i, 40) * 120}ms` }}>
-            {describeLog(e, teamName)}
-          </div>
+    <button className={`move el-${move.element}`} disabled={!affordable} onClick={onClick}>
+      <div className="move-cost">
+        {Array.from({ length: cost }, (_, i) => (
+          <i key={i} />
         ))}
+        {cost === 0 && <small>免費</small>}
       </div>
-    </div>
+      <div className="move-main">
+        <ElementSeal el={move.element} size="sm" />
+        <span className="move-name">{move.name}</span>
+        <span className="move-power">{move.power > 0 ? move.power : ''}</span>
+      </div>
+      <div className="move-sub">
+        命中 {pct}% · {TARGET_TEXT[move.target]}
+      </div>
+      {preview.length > 0 && (
+        <div className="move-preview">
+          {preview.map((p) => (
+            <span key={p.name} className={`eff-${p.eff}`}>
+              {foes.length > 1 ? `${p.name} ` : '預估 '}
+              {p.amount}
+              {p.eff === 'super' ? ' 剋!' : p.eff === 'weak' ? ' 被剋' : ''}
+            </span>
+          ))}
+        </div>
+      )}
+      {move.effects && <div className="move-eff">{describeEffects(move.effects)}</div>}
+      {!affordable && <div className="move-lock">資源不足</div>}
+    </button>
   );
 }

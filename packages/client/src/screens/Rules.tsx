@@ -2,9 +2,9 @@ import { RULES } from '@shanhai/shared';
 
 export default function Rules({ onClose }: { onClose: () => void }) {
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className="overlay" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <button className="ghost close" onClick={onClose}>
+        <button className="icon-btn close" onClick={onClose}>
           ✕
         </button>
         <h2>規則速覽</h2>
@@ -44,9 +44,9 @@ export default function Rules({ onClose }: { onClose: () => void }) {
 
         <h3>屬性相剋</h3>
         <div className="cycle">
-          <span className="el el-water">水</span> 剋 <span className="el el-fire">火</span> 剋{' '}
-          <span className="el el-wind">風</span> 剋 <span className="el el-thunder">雷</span> 剋{' '}
-          <span className="el el-water">水</span>
+          <span className="seal seal-water seal-md">水</span> 剋 <span className="seal seal-fire seal-md">火</span> 剋{' '}
+          <span className="seal seal-wind seal-md">風</span> 剋 <span className="seal seal-thunder seal-md">雷</span> 剋{' '}
+          <span className="seal seal-water seal-md">水</span>
         </div>
 
         <h3>場地與道具</h3>
