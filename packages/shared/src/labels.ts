@@ -1,3 +1,4 @@
+import { FIELD_MAP } from './data';
 import type { LogEntry, StatusId } from './types';
 
 export const STATUS_NAME: Record<StatusId, string> = {
@@ -40,7 +41,7 @@ export function describeLog(e: LogEntry, teamName?: (t: 0 | 1) => string): strin
     case 'enter':
       return `${e.player} 的 ${e.beast} 登場！`;
     case 'field':
-      return `場地：${e.fields.length ? e.fields.join('、') : '無'}`;
+      return `場地：${e.fields.length ? e.fields.map((f) => FIELD_MAP[f]?.name ?? f).join('、') : '無'}`;
     case 'use':
       return `${e.player} 的 ${e.beast} 使用「${e.move}」→ ${e.target ?? ''}`;
     case 'cancel':

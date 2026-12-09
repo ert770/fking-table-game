@@ -8,7 +8,9 @@ import type { ClientToServer, ServerToClient } from '@shanhai/shared';
 import { Room, randomCode } from './room';
 import { MemoryRoomStore, type RoomStore } from './store';
 
-const PORT = Number(process.env.PORT ?? 3001);
+// 開發模式固定 3001（Vite 代理到這裡）；正式環境用平台給的 PORT
+const isDev = process.argv.includes('--dev');
+const PORT = Number((isDev ? process.env.SERVER_PORT : process.env.PORT) ?? 3001);
 const here = path.dirname(fileURLToPath(import.meta.url));
 const clientDist = path.resolve(here, '../../client/dist');
 
