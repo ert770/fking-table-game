@@ -145,6 +145,24 @@ describe('速度結算（8.2）', () => {
   });
 });
 
+describe('戰鬥紀錄（供前端播放攻擊動畫）', () => {
+  it('使用招式的紀錄帶有招式 id、屬性、攻擊者與目標', () => {
+    const s = duel(['bifang', 'bifang', 'bifang'], ['kui', 'kui', 'kui']);
+    const { log } = resolveRound(
+      s,
+      {
+        A: { type: 'move', moveId: move('bifang', 0), targetPlayerId: 'B' },
+        B: { type: 'move', moveId: move('kui', 0), targetPlayerId: 'A' },
+      },
+      fixedDice(6, 6),
+    );
+    const use = log.find((e) => e.t === 'use' && e.beast === '畢方');
+    expect(use).toMatchObject({ moveId: move('bifang', 0), element: 'fire', actorUid: 'A-0', targetUids: ['B-0'] });
+    const dmg = log.find((e) => e.t === 'damage' && e.targetUid === 'B-0');
+    expect(dmg).toMatchObject({ element: 'fire' });
+  });
+});
+
 describe('命中判定（8.3）', () => {
   it('擲骰低於門檻未命中，附帶效果也不生效', () => {
     const s = duel(['bifang', 'bifang', 'bifang'], ['kui', 'kui', 'kui']);
