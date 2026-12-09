@@ -48,7 +48,7 @@ FIELDS = {
     "aoan": dict(seed=17, layers=4, peak=1.3, top=0.25, tint="water", features=["water", "mist", "pines"]),
     "guanshui": dict(seed=18, layers=3, peak=0.8, top=0.38, tint="water", features=["river_wide", "harvest", "moon"]),
     "yingshui": dict(seed=19, layers=4, peak=1.0, top=0.3, tint="water", features=["river", "reeds", "mist"]),
-    "guishan": dict(seed=20, layers=4, peak=2.2, top=0.16, tint="wind", features=["wind", "crags"]),
+    "guishan": dict(seed=20, layers=4, peak=2.2, top=0.16, tint="wind", features=["wind", "mist"]),
     "yinshan": dict(seed=21, layers=5, peak=1.4, top=0.22, tint="wind", features=["dark_sky", "mist"]),
     "baimin": dict(seed=22, layers=3, peak=0.7, top=0.46, tint="wind", features=["plains", "wind", "grass"]),
     "fajiu": dict(seed=23, layers=3, peak=1.2, top=0.3, tint="wind", features=["sea", "waves", "pines"]),
@@ -193,7 +193,7 @@ def mountains(c, rng, cfg):
         body = np.exp(-np.clip(depth, 0, None) / (fade * SS)) * 0.85 + 0.15 * t
         strokes = noise2d(rng, 7, 90, octaves=2)  # 直向皴法筆觸
         tex = 0.85 + 0.25 * strokes
-        density = 0.18 + 0.62 * t
+        density = (0.18 + 0.62 * t) * (0.55 if "plains" in f and i >= 1 else 1)
         alpha = np.where(inside, body * tex * density, 0)
         edge = np.where(inside, np.exp(-depth / (2.5 * SS)), 0) * (0.25 + 0.5 * t)
         col = INK.copy()
@@ -229,12 +229,7 @@ def water(c, rng, cfg):
     # 水紋：一排排橫向筆觸
     lines = mask_from_draw(lambda d: _ripples(d, rng, y0, "waves" in f or "flood" in f))
     c.paint(INK, blur(lines, 0.8) * 0.55)
-    if "river" in f:
-        # 蜿蜒的河道
-        path = mask_from_draw(lambda d: _river(d, rng))
-        c.paint(PAPER + 6, blur(path, 4) * 0.85)
-        c.paint(tint, blur(path, 10) * 0.18)
-    if "marsh" in f:
+    if "marsh" in f or "reeds" in f:
         reeds = mask_from_draw(lambda d: _reeds(d, rng, y0, 70))
         c.paint(INK, blur(reeds, 0.5) * 0.7)
 
@@ -280,11 +275,58 @@ def _reeds(d, rng, y0, count):
 def pines(c, rng, cfg):
     if "pines" not in cfg["features"]:
         return
-    m = mask_from_draw(lambda d: _pine_cluster(d, rng))
-    c.paint(INK, blur(m, 0.7) * 0.88)
+    left = rng.random() < 0.5
+    base_x = CW * (0.1 if left else 0.8)
+    # 前景山崖：上緣濃、往下淡出，加皴法筆觸
+    edge = mask_from_draw(lambda d: d.polygon(_cliff(base_x), fill=255))
+    top = np.argmax(edge > 0.5, axis=0).astype(np.float32)
+    top[edge.max(axis=0) < 0.5] = CH
+    depth = np.clip(YY - top[None, :], 0, None)
+    cliff = edge * (np.exp(-depth / (70 * SS)) * 0.75 + 0.15) * (0.8 + 0.4 * noise2d(rng, 9, 70, octaves=2))
+    c.paint(INK, blur(cliff, 1.5) * 0.85)
+    c.paint(PAPER + 6, blur(edge * np.clip((YY - CH * 0.9) / (CH * 0.1), 0, 1), 8) * 0.6)
+    # 松樹：先淡墨暈出樹冠，再用細筆畫松針
+    for k in range(int(rng.integers(2, 4))):
+        x = base_x + rng.uniform(-70, 130) * SS
+        y = CH * 0.77 + rng.uniform(0, 25) * SS
+        s = SS * rng.uniform(0.75, 1.05)
+        wash = mask_from_draw(lambda d: _pine_crowns(d, x, y, s, rng, wash=True))
+        c.paint(INK, blur(wash, 6) * 0.35)
+        lines = mask_from_draw(lambda d: _pine_crowns(d, x, y, s, rng, wash=False))
+        c.paint(INK, blur(lines, 0.5) * 0.9)
 
 
-def _pine(d, x, y, s, rng):
+def _cliff(bx):
+    return [(bx - 300 * SS, CH), (bx - 160 * SS, CH * 0.8), (bx - 40 * SS, CH * 0.745), (bx + 60 * SS, CH * 0.73),
+            (bx + 200 * SS, CH * 0.8), (bx + 360 * SS, CH)]
+
+
+def _pine_crowns(d, x, y, s, rng, wash):
+    r = np.random.default_rng(int(x * 7 + y))  # 樹冠與枝幹用同一組亂數，兩次繪製位置一致
+    top = (x + r.normal(0, 22) * s, y - 165 * s)
+    if not wash:
+        mid = ((x + top[0]) / 2 + r.normal(0, 14) * s, (y + top[1]) / 2)
+        d.line([(x, y), mid, top], fill=255, width=max(2, int(6 * s)))
+    for k in range(5):
+        t = (k + 1) / 6
+        cx = x + (top[0] - x) * t + r.choice([-1, 1]) * r.uniform(15, 45) * s
+        cy = y + (top[1] - y) * t
+        wdt = (78 - k * 10) * s
+        if not wash:
+            d.line([(x + (top[0] - x) * t, cy), (cx, cy + 4 * s)], fill=255, width=max(1, int(3 * s)))
+        if wash:
+            d.ellipse([cx - wdt, cy - 16 * s, cx + wdt, cy + 10 * s], fill=255)
+            continue
+        # 松針：扇形放射的短筆
+        for _ in range(int(60 * (1 - k * 0.1))):
+            px = cx + r.uniform(-wdt, wdt)
+            py = cy + r.uniform(-10, 6) * s
+            ang = r.uniform(-2.6, -0.5)
+            ln = r.uniform(6, 14) * s
+            d.line([(px, py), (px + math.cos(ang) * ln, py + math.sin(ang) * ln)], fill=255, width=max(1, int(1.4 * s)))
+
+
+def _pine_unused(d, x, y, s, rng):
     # 樹幹：歪斜的墨線
     top = (x + rng.normal(0, 18) * s, y - 150 * s)
     d.line([(x, y), ((x + top[0]) / 2 + rng.normal(0, 10) * s, (y + top[1]) / 2), top], fill=255, width=max(2, int(7 * s)))
@@ -390,7 +432,12 @@ def weather(c, rng, cfg):
                 w = rng.uniform(50, 90) * SS
                 top = CH * rng.uniform(0.35, 0.5)
                 d.polygon([(x - w, CH), (x - w * 0.4, top + 40 * SS), (x, top), (x + w * 0.5, top + 60 * SS), (x + w, CH)], fill=200)
-        c.paint(INK, blur(mask_from_draw(crags), 1.2) * 0.55)
+        cm = mask_from_draw(crags)
+        top = np.argmax(cm > 0.5, axis=0).astype(np.float32)
+        top[cm.max(axis=0) < 0.5] = CH
+        fade = np.exp(-np.clip(YY - top[None, :], 0, None) / (120 * SS))
+        c.paint(PAPER, blur(cm, 1.5) * 0.92)  # 石柱遮住後方的山
+        c.paint(INK, blur(cm * (fade * 0.8 + 0.1) * (0.8 + 0.4 * noise2d(rng, 8, 60, octaves=2)), 1.2) * 0.7)
     if "pass" in f:
         def flags(d):
             for _ in range(6):
