@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { Element } from '@shanhai/shared';
+import './attack-overlay.css';
 
 export interface AttackTargetAnim {
   uid: string;
@@ -111,7 +112,13 @@ export function AttackOverlay({ anim }: { anim: AttackAnim }) {
                   )}
                 </>
               ) : (
-                <div className="atk-miss-float">未命中</div>
+                <>
+                  {/* 未命中：殘影掠過＋印章式提示 */}
+                  <div className="atk-miss-swish" style={{ '--angle': projStyle['--angle' as keyof CSSProperties] } as CSSProperties} />
+                  <div className="atk-miss-float">
+                    <span className="miss-seal">未命中</span>
+                  </div>
+                </>
               )}
             </div>
           </div>
