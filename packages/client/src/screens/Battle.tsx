@@ -4,7 +4,6 @@ import {
   RULES,
   aliveActive,
   computeDamage,
-  describeLog,
   getBeast,
   hitThreshold,
   koCount,
@@ -78,7 +77,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
       <div className="battle-status panel">
         <div>
           <b>第 {game.round} 輪</b>
-          {view.inTutorialRound && <span className="tag">新手示範回合</span>}
+          {view.inTutorialRound && <span className="tag">新手示範回合：這一輪只是練習，結束後會重設</span>}
         </div>
         <div className="score">
           {teamName(me.team)} 擊倒 <b>{koCount(game, me.team)}</b>/{need}　·　{teamName(foes[0].team)} 擊倒{' '}
@@ -193,7 +192,6 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         </div>
       )}
 
-      <BattleLog view={view} teamName={teamName} />
     </div>
   );
 }
@@ -317,21 +315,5 @@ function MoveButton({
       {preview && <div className="move-preview">預估傷害：{preview}</div>}
       {!affordable && <div className="move-warn">資源不足</div>}
     </button>
-  );
-}
-
-function BattleLog({ view, teamName }: { view: RoomView; teamName: (t: TeamId) => string }) {
-  return (
-    <div className="panel log">
-      <h3>戰鬥紀錄</h3>
-      <div className="log-lines" key={view.game?.round + view.phase}>
-        {view.lastLog.length === 0 && <div className="muted">尚無紀錄</div>}
-        {view.lastLog.map((e, i) => (
-          <div key={i} className={`log-line log-${e.t}`} style={{ animationDelay: `${Math.min(i, 40) * 120}ms` }}>
-            {describeLog(e, teamName)}
-          </div>
-        ))}
-      </div>
-    </div>
   );
 }

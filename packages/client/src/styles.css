@@ -91,9 +91,6 @@ main > .screen {
   flex: 1;
   min-width: 0;
 }
-main:not(.with-chat) .chat {
-  width: 280px;
-}
 
 /* ── 元件 ── */
 .panel {
@@ -450,15 +447,15 @@ label.check {
 .lead-col .primary {
   margin: 0;
 }
+.notice {
+  width: 100%;
+  background: #fff3e6;
+  border-color: var(--accent);
+  margin-bottom: 0.5rem;
+}
 .waiting {
   margin: 1rem auto;
   max-width: 500px;
-}
-.log-mini {
-  font-size: 0.85rem;
-  max-height: 180px;
-  overflow-y: auto;
-  line-height: 1.6;
 }
 
 /* ── 對戰 ── */
@@ -703,91 +700,6 @@ label.check {
 .ended h2 {
   font-size: 2rem;
 }
-.log-lines {
-  max-height: 340px;
-  overflow-y: auto;
-  font-size: 0.88rem;
-  line-height: 1.6;
-}
-.log-line {
-  opacity: 0;
-  animation: fadein 0.25s forwards;
-}
-@keyframes fadein {
-  to {
-    opacity: 1;
-  }
-}
-.log-round {
-  font-weight: bold;
-  margin-top: 0.3rem;
-}
-.log-speedGroup {
-  color: var(--ink-soft);
-  font-size: 0.8rem;
-}
-.log-faint,
-.log-end {
-  font-weight: bold;
-  color: var(--bad);
-}
-.log-damage {
-  color: var(--accent);
-}
-
-/* ── 聊天 ── */
-.chat {
-  width: 280px;
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  max-height: calc(100vh - 100px);
-  position: sticky;
-  top: 1rem;
-  align-self: flex-start;
-}
-.chat-title {
-  padding: 0.5rem 0.7rem;
-  border-bottom: 1px solid var(--line);
-  font-size: 0.85rem;
-  font-weight: bold;
-}
-.chat-list {
-  flex: 1;
-  overflow-y: auto;
-  padding: 0.5rem 0.7rem;
-  font-size: 0.85rem;
-  min-height: 200px;
-  max-height: 60vh;
-}
-.chat-msg {
-  margin-bottom: 0.3rem;
-  word-break: break-word;
-}
-.chat-msg.team {
-  color: var(--wind);
-}
-.chat-chan {
-  font-size: 0.75rem;
-  margin-right: 0.2rem;
-}
-.chat-form {
-  display: flex;
-  gap: 0.3rem;
-  padding: 0.5rem;
-  border-top: 1px solid var(--line);
-}
-.chat-form input {
-  flex: 1;
-  min-width: 0;
-}
-.chat-form button {
-  padding: 0.3rem 0.6rem;
-}
-
 /* ── 規則 ── */
 .modal-bg {
   position: fixed;
@@ -827,12 +739,6 @@ label.check {
 @media (max-width: 900px) {
   main {
     flex-direction: column;
-  }
-  .chat,
-  main:not(.with-chat) .chat {
-    width: 100%;
-    position: static;
-    max-height: 300px;
   }
   .home-grid,
   .teams,

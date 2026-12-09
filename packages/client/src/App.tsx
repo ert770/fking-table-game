@@ -7,7 +7,6 @@ import Draft from './screens/Draft';
 import Lead from './screens/Lead';
 import Battle from './screens/Battle';
 import Rules from './screens/Rules';
-import Chat from './components/Chat';
 
 export default function App() {
   const [view, setView] = useState<RoomView | null>(null);
@@ -88,9 +87,8 @@ export default function App() {
           {!connected && <span className="offline">連線中斷，重新連線中…</span>}
         </div>
       </header>
-      <main className={view && view.phase !== 'lobby' ? 'with-chat' : ''}>
+      <main>
         <div className="screen">{screen}</div>
-        {view && <Chat view={view} />}
       </main>
       {showRules && <Rules onClose={() => setShowRules(false)} />}
       {toast && <div className="toast">{toast}</div>}

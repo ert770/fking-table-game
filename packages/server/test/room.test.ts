@@ -127,18 +127,9 @@ describe('Room 流程', () => {
     }
     expect(room.phase).toBe('lead');
     expect(room.inTutorialRound).toBe(false);
+    expect(room.viewFor('t1')!.tutorialDone).toBe(true);
     expect(room.game!.players.every((p) => p.beasts.every((b) => b.hp === b.maxHp && b.resource === 6))).toBe(true);
     room.dispose();
-  });
-
-  it('隊伍頻道訊息只有隊友看得到', () => {
-    const { room } = setup('2v2');
-    room.addChat('t1', '集火左邊', 'team');
-    const t1team = room.seatByToken('t1')!.team;
-    for (const t of ['t1', 't2', 't3', 't4']) {
-      const sameTeam = room.seatByToken(t)!.team === t1team;
-      expect(room.viewFor(t)!.chat.length).toBe(sameTeam ? 1 : 0);
-    }
   });
 
   it('斷線逾時判該隊落敗；重連則恢復', () => {

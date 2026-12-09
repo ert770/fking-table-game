@@ -101,9 +101,6 @@ io.on('connection', (socket) => {
   socket.on('submitReplacement', (idx, cb) =>
     cb(withRoom((room, token) => room.submitReplacement(token, idx)) ?? { ok: false }),
   );
-  socket.on('chat', ({ text, channel }) =>
-    withRoom((room, token) => room.addChat(token, String(text ?? ''), channel === 'team' ? 'team' : 'all')),
-  );
   socket.on('rematch', () => withRoom((room, token) => room.rematch(token)));
 
   socket.on('disconnect', () => {

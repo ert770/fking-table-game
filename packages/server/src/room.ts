@@ -13,10 +13,8 @@ import {
   validateReplacement,
   aliveActive,
   type Action,
-  type ChatMessage,
   type DraftPick,
   type GameState,
-  type LogEntry,
   type Mode,
   type RoomPhase,
   type RoomView,
@@ -55,8 +53,6 @@ export class Room {
   hostId = '';
   phase: RoomPhase = 'lobby';
   game: GameState | null = null;
-  lastLog: LogEntry[] = [];
-  chat: ChatMessage[] = [];
   deadline: number | null = null;
   inTutorialRound = false;
   endReason?: string;
@@ -173,7 +169,6 @@ export class Room {
     this.seats.forEach((s, i) => this.candidates.set(s.id, { beasts: beastHands[i], items: itemHands[i] }));
     this.picks.clear();
     this.game = null;
-    this.lastLog = [];
     this.endReason = undefined;
     this.phase = 'draft';
     return ok;
@@ -223,16 +218,12 @@ export class Room {
       const r = startBattle(this.game, Object.fromEntries(this.leads));
       this.game = r.state;
       this.inTutorialRound = this.tutorial && !this.tutorialDone;
-      if (this.inTutorialRound) {
-        r.log.unshift({ t: 'info', text: '【新手示範回合】這一輪只是練習，結束後會重設狀態並重新選首發。' });
-      }
-      this.lastLog = r.log;
       this.enterBattlePhase();
     }
     return ok;
   }
 
-  private tutorialDone = false;
+  tutorialDone = false;
 
   // ───────── 對戰 ─────────
 
@@ -267,16 +258,11 @@ export class Room {
     }
     const r = resolveRound(game, acts, this.rng);
     this.game = r.state;
-    this.lastLog = r.log;
 
     if (this.inTutorialRound) {
       this.inTutorialRound = false;
       this.tutorialDone = true;
       this.game = resetForRealGame(this.game);
-      this.lastLog = [
-        ...r.log,
-        { t: 'info', text: '示範回合結束！所有異獸狀態已重設，請重新暗選首隻出戰異獸，正式開戰。' },
-      ];
       this.enterLeadPhase();
       return;
     }
@@ -301,7 +287,6 @@ export class Room {
   private doReplacements() {
     const r = applyReplacements(this.game!, Object.fromEntries(this.replacements));
     this.game = r.state;
-    this.lastLog = [...this.lastLog, ...r.log];
     this.enterBattlePhase();
   }
 
@@ -345,21 +330,10 @@ export class Room {
     if (this.phase !== 'ended') return fail('對局尚未結束');
     this.phase = 'lobby';
     this.game = null;
-    this.lastLog = [];
     this.endReason = undefined;
     this.tutorialDone = false;
     this.candidates.clear();
     return ok;
-  }
-
-  // ───────── 聊天 ─────────
-
-  addChat(token: string, text: string, channel: 'all' | 'team') {
-    const seat = this.seatByToken(token);
-    const clean = text.trim().slice(0, 200);
-    if (!seat || !clean) return;
-    this.chat.push({ from: seat.id, text: clean, channel, at: Date.now() });
-    if (this.chat.length > 100) this.chat.shift();
   }
 
   // ───────── 每位玩家的視角 ─────────
@@ -390,6 +364,7 @@ export class Room {
       tutorial: this.tutorial,
       phase: this.phase,
       inTutorialRound: this.inTutorialRound,
+      tutorialDone: this.tutorialDone,
       seats: this.seats.map((s) => ({
         id: s.id,
         name: s.name,
@@ -401,13 +376,7 @@ export class Room {
       you: me.id,
       draft: this.phase === 'draft' ? this.candidates.get(me.id) : undefined,
       game,
-      lastLog: this.lastLog,
       deadline: this.deadline,
-      chat: this.chat.filter((m) => {
-        if (m.channel === 'all') return true;
-        const from = this.seats.find((s) => s.id === m.from);
-        return from?.team === me.team;
-      }),
       endReason: this.endReason,
     };
   }

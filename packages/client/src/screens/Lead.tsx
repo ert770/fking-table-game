@@ -1,4 +1,4 @@
-import { describeLog, getBeast, getItem, type RoomView } from '@shanhai/shared';
+import { getBeast, getItem, type RoomView } from '@shanhai/shared';
 import { socket } from '../socket';
 import { BeastCardFull, ItemCardView } from '../components/BeastCard';
 
@@ -25,17 +25,13 @@ export default function Lead({ view, onError }: { view: RoomView; onError: (m: s
 
   return (
     <div className="lead">
-      {view.lastLog.length > 0 && (
-        <div className="panel log-mini">
-          {view.lastLog.map((e, i) => (
-            <div key={i}>{describeLog(e)}</div>
-          ))}
-        </div>
-      )}
       {me.ready ? (
         <WaitingFor view={view} what="其他玩家暗選首發" />
       ) : (
         <div className="phase-title">
+          {view.tutorialDone && (
+            <div className="panel notice">示範回合結束！所有異獸狀態已重設，請重新暗選首發，正式開戰。</div>
+          )}
           <h2>暗選首隻出戰異獸</h2>
           <div className="muted">所有人選好後同時揭曉，登場時會啟動牠的場地效果與道具效果。</div>
         </div>
