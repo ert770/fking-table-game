@@ -12,10 +12,27 @@ import {
   type Move,
   type MoveEffect,
 } from '@shanhai/shared';
+import { useState } from 'react';
 import type { Float } from '../hooks/useHpFloats';
 
 export function ElementSeal({ el, size = 'md' }: { el: Element; size?: 'sm' | 'md' }) {
   return <span className={`seal seal-${el} seal-${size}`}>{ELEMENT_NAME[el]}</span>;
+}
+
+/** 卡圖：有圖片就顯示，沒有（或載入失敗）就退回水墨字 */
+export function CardArt({ kind, id, glyph }: { kind: 'beasts' | 'items' | 'fields'; id: string; glyph: string }) {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <span className="glyph">{glyph}</span>;
+  return (
+    <img
+      className="art-img"
+      src={`/cards/${kind}/${id}.webp`}
+      alt=""
+      loading="lazy"
+      draggable={false}
+      onError={() => setFailed(true)}
+    />
+  );
 }
 
 export function describeEffects(effects: MoveEffect[]): string {
@@ -70,12 +87,13 @@ export function BeastCard({
   floats,
   anim,
   delay,
+  full,
   onClick,
 }: {
   cardId: string;
   inst?: BeastInstance;
   game?: GameState;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   selected?: boolean;
   targetable?: boolean;
   badge?: string;
@@ -84,6 +102,8 @@ export function BeastCard({
   anim?: string;
   /** 動畫延遲（毫秒），用於依序發牌 */
   delay?: number;
+  /** 完整卡面（招式、數值、場地），用於選卡與詳情 */
+  full?: boolean;
   onClick?: () => void;
 }) {
   const card = getBeast(cardId);
@@ -102,6 +122,7 @@ export function BeastCard({
     <div
       className={[
         'bcard',
+        full ? 'full' : 'compact',
         `size-${size}`,
         `el-${card.element}`,
         selected && 'selected',
@@ -121,15 +142,39 @@ export function BeastCard({
       <div className="bcard-top">
         <span className="bcard-name">{card.name}</span>
         <span className="bcard-hp">
-          <small>體</small>
+          <small>體力</small>
           {hp}
         </span>
+        <ElementSeal el={card.element} size="sm" />
       </div>
       <div className="bcard-art">
-        <span className="glyph">{card.name[0]}</span>
-        <ElementSeal el={card.element} size="sm" />
-        {inst && inst.itemId && size !== 'sm' && <span className="bcard-item">{getItem(inst.itemId).name}</span>}
+        <CardArt kind="beasts" id={card.id} glyph={card.name[0]} />
+        {inst && inst.itemId && size !== 'sm' && <span className="bcard-item">🐾 {getItem(inst.itemId).name}</span>}
       </div>
+      {full && (
+        <>
+          <div className="bcard-sub">
+            大型異獸 · {card.source}
+          </div>
+          <ul className="bcard-moves">
+            {card.moves.map((m) => (
+              <li key={m.id}>
+                <span className="bm-cost" aria-label={`費用 ${m.cost}`}>
+                  {m.cost === 0 ? <i className="free" /> : Array.from({ length: m.cost }, (_, i) => <i key={i} />)}
+                </span>
+                <span className="bm-name">
+                  {m.name}
+                  <small>
+                    <ElementSeal el={m.element} size="sm" /> 命中{m.accuracy}+
+                    {m.effects ? ` · ${describeEffects(m.effects)}` : ''}
+                  </small>
+                </span>
+                <span className="bm-power">{m.power > 0 ? m.power : ''}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
       {inst && (
         <div className="hp-track">
           <div className={`hp-fill ${pct < 30 ? 'low' : pct < 60 ? 'mid' : ''}`} style={{ width: `${pct}%` }} />
@@ -142,7 +187,12 @@ export function BeastCard({
           <span>速{stat('spd')}</span>
         </div>
       )}
-      {inst && size !== 'sm' && (
+      {full && (
+        <div className="bcard-field">
+          ⛰ 登場場地：<b>{card.field.name}</b>
+        </div>
+      )}
+      {inst && size !== 'sm' && !full && (
         <div className="pips" title="資源">
           {Array.from({ length: RULES.maxResource }, (_, i) => (
             <i key={i} className={i < inst.resource ? 'on' : ''} />
@@ -191,7 +241,8 @@ export function ItemCard({
     >
       {badge && <span className="bcard-badge">{badge}</span>}
       <div className="icard-art">
-        <span className="glyph">{item.name[0]}</span>
+        <CardArt kind="items" id={item.id} glyph={item.name[0]} />
+        <span className="icard-tag">小型異獸 · 道具</span>
       </div>
       <div className="icard-name">{item.name}</div>
       <div className="icard-desc">{item.desc}</div>
@@ -217,7 +268,7 @@ export function CardDetail({
     <div className="overlay" onClick={onClose}>
       <div className="detail" onClick={(e) => e.stopPropagation()}>
         <div className="detail-card">
-          <BeastCard cardId={cardId} inst={inst} game={game} size="lg" />
+          <BeastCard cardId={cardId} inst={inst} game={game} size="xl" full />
         </div>
         <div className="detail-body">
           <div className="detail-head">

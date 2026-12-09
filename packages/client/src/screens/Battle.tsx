@@ -19,6 +19,7 @@ import {
 import { socket } from '../socket';
 import { BeastCard, CardDetail, ElementSeal, TARGET_TEXT, describeEffects } from '../components/Card';
 import { useHpFloats, type Float } from '../hooks/useHpFloats';
+import { FieldReveal, fieldBackdrop } from '../components/FieldReveal';
 import { TEAM_NAME } from './Lobby';
 
 function useCountdown(deadline: number | null) {
@@ -111,7 +112,8 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const teamLabel = (t: TeamId) => (view.mode === '1v1' ? game.players.find((p) => p.team === t)!.name : TEAM_NAME[t]);
 
   return (
-    <div className="battle">
+    <div className="battle" style={fieldBackdrop(game)}>
+      <FieldReveal game={game} delay={clash ? 650 : 250} />
       <div className="hud">
         <KoMeter label={teamLabel(foes[0].team)} count={koCount(game, foes[0].team)} need={need} foe />
         <div className="round-badge" key={game.round}>

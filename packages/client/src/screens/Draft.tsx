@@ -45,6 +45,8 @@ export default function Draft({ view, onError }: { view: RoomView; onError: (m: 
             <div key={id} className="grid-cell">
               <BeastCard
                 cardId={id}
+                size="lg"
+                full
                 anim="deal"
                 delay={i * 70}
                 selected={beasts.includes(id)}
