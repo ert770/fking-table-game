@@ -24,6 +24,7 @@ import { BeastCard, CardDetail, ElementSeal, TARGET_TEXT, describeEffects } from
 import { AttackOverlay, type AttackAnim, type AttackTargetAnim } from '../components/AttackOverlay';
 import { useHpFloats, type Float } from '../hooks/useHpFloats';
 import { FieldReveal, fieldBackdrop } from '../components/FieldReveal';
+import { buildPlaybackTimeline } from '../battlePlayback';
 import { TEAM_NAME } from './Lobby';
 
 interface ParsedTarget {
@@ -131,10 +132,6 @@ function useCountdown(deadline: number | null) {
 
 type Confirm = { kind: 'switch' | 'replace'; idx: number };
 
-/** 每個速度組的長度；命中後多久扣血 */
-const STEP_MS = 1000;
-const IMPACT_MS = 320;
-
 export default function Battle({ view, onError }: { view: RoomView; onError: (m: string) => void }) {
   const game = view.game!;
   const me = game.players.find((p) => p.id === view.you)!;
@@ -151,6 +148,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   /** 卡片狀態：出手中、被打中、閃過 */
   const [cardFx, setCardFx] = useState<Record<string, string>>({});
   const [hpOverride, setHpOverride] = useState<HpOverride | null>(null);
+  const [playbackActive, setPlaybackActive] = useState(false);
   // 已播放過動畫的回合。伺服器每次更新房間都會附上同一份 lastLog，
   // 所以只在「新的一輪」出現時播放一次；進入畫面時已存在的紀錄（重新整理、新開局）不播放。
   const playedRoundRef = useRef<number | null>(logRound(view.lastLog));
@@ -168,17 +166,34 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const later = (ms: number, fn: () => void) => animTimersRef.current.push(window.setTimeout(fn, ms));
 
   /**
-   * 依速度組逐組播放。每組：攻擊者發動 → 投射物飛出 → 命中時目標扣血／閃避。
-   * finalGame 給定時，播完才把體力與倒下狀態換成最終結果。
+   * 依速度組逐組播放。命中時先扣血；擊倒等攻擊特效播完才開始，
+   * 倒下動畫結束後才輪到下一速度組。全部播完才顯示回合結算狀態。
    */
   const playAttackSequence = (groups: ParsedAttack[][], start: HpOverride | null, finalGame: GameState | null) => {
     clearAnimTimers();
-    if (groups.length === 0) return;
+    if (groups.length === 0) {
+      setPlaybackActive(false);
+      return;
+    }
     let ov = start;
+    setPlaybackActive(true);
     setHpOverride(ov);
+    const finalBeasts = new Map(finalGame?.players.flatMap((p) => p.beasts).map((b) => [b.uid, b]) ?? []);
+    const timeline = buildPlaybackTimeline(
+      groups.map((group) =>
+        group.map((atk) => ({
+          targets: atk.targets.map((t) => ({
+            uid: t.uid,
+            hit: t.hit,
+            knocksOut: t.hpLeft !== undefined && t.hpLeft <= 0 && !!finalBeasts.get(t.uid)?.fainted,
+          })),
+        })),
+      ),
+    );
 
     groups.forEach((group, gi) => {
-      later(gi * STEP_MS, () => {
+      const timing = timeline[gi];
+      later(timing.startMs, () => {
         const anims: AttackAnim[] = [];
         const fx: Record<string, string> = {};
         group.forEach((atk, ai) => {
@@ -209,14 +224,27 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
 
       // 命中的瞬間才扣血（同組同時扣）
       if (ov) {
-        later(gi * STEP_MS + IMPACT_MS, () => {
+        later(timing.impactMs, () => {
           const next: HpOverride = { ...ov };
           for (const atk of group) {
             for (const t of atk.targets) {
               if (!t.hit || t.hpLeft === undefined || !next[t.uid]) continue;
-              const finalBeast = finalGame?.players.flatMap((p) => p.beasts).find((b) => b.uid === t.uid);
-              next[t.uid] = { hp: t.hpLeft, fainted: t.hpLeft <= 0 && !!finalBeast?.fainted };
+              next[t.uid] = { hp: t.hpLeft, fainted: next[t.uid].fainted };
             }
+          }
+          ov = next;
+          setHpOverride(next);
+        });
+      }
+
+      if (timing.knockoutMs !== null) {
+        later(timing.knockoutMs, () => {
+          setAtkAnims([]);
+          setCardFx({});
+          if (!ov) return;
+          const next = { ...ov };
+          for (const uid of timing.knockoutUids) {
+            if (next[uid]) next[uid] = { ...next[uid], fainted: true };
           }
           ov = next;
           setHpOverride(next);
@@ -225,10 +253,11 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
     });
 
     // 全部播完：清掉特效，換成最終狀態（回合結束的場地、侵蝕等效果在這時顯示）
-    later(groups.length * STEP_MS, () => {
+    later(timeline[timeline.length - 1].nextGroupMs, () => {
       setAtkAnims([]);
       setCardFx({});
       setHpOverride(null);
+      setPlaybackActive(false);
     });
   };
 
@@ -251,6 +280,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         if (b) start[t.uid] = { hp: b.hp, fainted: b.fainted };
       }
     }
+    setPlaybackActive(true);
     setHpOverride(start);
     const raf = window.requestAnimationFrame(() => playAttackSequence(groupBySpeed(attacks), start, game));
     return () => window.cancelAnimationFrame(raf);
@@ -277,7 +307,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
 
   const myBeast = aliveActive(me);
   const canAct = view.phase === 'battle' && !!myBeast && !mySeat.ready;
-  const mustReplace = view.phase === 'replace' && game.pendingReplacements.includes(me.id) && !mySeat.ready;
+  const mustReplace = !playbackActive && view.phase === 'replace' && game.pendingReplacements.includes(me.id) && !mySeat.ready;
   const aliveFoes = foes.filter((p) => aliveActive(p));
   const aliveAllies = allies.filter((p) => aliveActive(p));
 
@@ -397,7 +427,9 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
       />
 
       <div className="sheet">
-        {view.phase === 'ended' ? null : mustReplace ? (
+        {view.phase === 'ended' ? null : playbackActive && view.phase === 'replace' ? (
+          <div className="sheet-msg">本輪攻擊結算中…</div>
+        ) : mustReplace ? (
           <div className="sheet-msg strong">你的異獸倒下了！點上方備戰異獸派出替補</div>
         ) : view.phase === 'replace' ? (
           <Waiting text="等待對手派出替補" />
@@ -457,7 +489,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         </div>
       )}
 
-      {view.phase === 'ended' && (
+      {view.phase === 'ended' && !playbackActive && (
         <div className="overlay">
           <div className={`result ${game.winner === me.team ? 'win' : game.winner === 'draw' ? 'draw' : 'lose'}`}>
             <div className="result-seal">{game.winner === 'draw' ? '和' : game.winner === me.team ? '勝' : '敗'}</div>
