@@ -1,0 +1,310 @@
+[
+  {
+    "id": "bifang",
+    "name": "畢方",
+    "source": "《西山經》",
+    "element": "fire",
+    "hp": 18, "atk": 4, "def": 2, "spd": 7,
+    "lore": "其狀如鶴，一足，赤文青質而白喙，見則其邑有訛火。",
+    "moves": [
+      { "id": "bifang-1", "name": "訛火", "element": "fire", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "bifang-2", "name": "焚翼", "element": "fire", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy",
+        "effects": [{ "type": "status", "status": "burn", "value": 1, "turns": 2, "to": "target" }] },
+      { "id": "bifang-3", "name": "野火燎原", "element": "fire", "power": 3, "accuracy": 4, "cost": 4, "target": "allEnemies",
+        "effects": [{ "type": "status", "status": "burn", "value": 1, "turns": 2, "to": "target" }] }
+    ],
+    "field": { "id": "zhange", "name": "章莪之山", "desc": "火屬性招式威力 +1。", "mods": [{ "type": "elementPower", "element": "fire", "amount": 1 }] }
+  },
+  {
+    "id": "jiuweihu",
+    "name": "九尾狐",
+    "source": "《南山經》",
+    "element": "fire",
+    "hp": 20, "atk": 5, "def": 2, "spd": 6,
+    "lore": "青丘之山，有獸焉，其狀如狐而九尾，其音如嬰兒。",
+    "moves": [
+      { "id": "jiuweihu-1", "name": "狐火", "element": "fire", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "jiuweihu-2", "name": "魅惑", "element": "fire", "power": 0, "accuracy": 3, "cost": 2, "target": "enemy",
+        "effects": [{ "type": "status", "status": "atkDown", "value": 2, "turns": 2, "to": "target" }] },
+      { "id": "jiuweihu-3", "name": "九尾焰", "element": "fire", "power": 6, "accuracy": 4, "cost": 4, "target": "enemy" }
+    ],
+    "field": { "id": "qingqiu", "name": "青丘之山", "desc": "每輪結束，火屬性異獸回復 1 體力。", "mods": [{ "type": "roundEndHeal", "amount": 1, "element": "fire" }] }
+  },
+  {
+    "id": "fenghuang",
+    "name": "鳳皇",
+    "source": "《南山經》",
+    "element": "fire",
+    "hp": 24, "atk": 4, "def": 3, "spd": 5,
+    "lore": "丹穴之山，有鳥焉，其狀如雞，五采而文，名曰鳳皇，見則天下安寧。",
+    "moves": [
+      { "id": "fenghuang-1", "name": "鳳鳴", "element": "fire", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "fenghuang-2", "name": "丹羽", "element": "fire", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "fenghuang-3", "name": "浴火", "element": "fire", "power": 0, "accuracy": 1, "cost": 3, "target": "ally",
+        "effects": [{ "type": "heal", "amount": 6, "to": "target" }] },
+      { "id": "fenghuang-4", "name": "天下安寧", "element": "fire", "power": 0, "accuracy": 1, "cost": 4, "target": "ally",
+        "effects": [{ "type": "status", "status": "regen", "value": 2, "turns": 3, "to": "target" }] }
+    ],
+    "field": { "id": "danxue", "name": "丹穴之山", "desc": "每輪結束，所有異獸回復 1 體力。", "mods": [{ "type": "roundEndHeal", "amount": 1 }] }
+  },
+  {
+    "id": "zhuyan",
+    "name": "朱厭",
+    "source": "《西山經》",
+    "element": "fire",
+    "hp": 26, "atk": 6, "def": 3, "spd": 3,
+    "lore": "小次之山，有獸焉，其狀如猿，而白首赤足，名曰朱厭，見則大兵。",
+    "moves": [
+      { "id": "zhuyan-1", "name": "擂擊", "element": "fire", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "zhuyan-2", "name": "兵燹", "element": "fire", "power": 6, "accuracy": 3, "cost": 3, "target": "enemy" },
+      { "id": "zhuyan-3", "name": "戰意", "element": "fire", "power": 0, "accuracy": 1, "cost": 2, "target": "self",
+        "effects": [{ "type": "status", "status": "atkUp", "value": 2, "turns": 3, "to": "self" }] }
+    ],
+    "field": { "id": "xiaoci", "name": "小次之山", "desc": "所有異獸攻擊 +1。", "mods": [{ "type": "stat", "stat": "atk", "amount": 1 }] }
+  },
+  {
+    "id": "zheng",
+    "name": "猙",
+    "source": "《西山經》",
+    "element": "fire",
+    "hp": 20, "atk": 6, "def": 2, "spd": 5,
+    "lore": "章莪之山，有獸焉，其狀如赤豹，五尾一角，其音如擊石，其名如猙。",
+    "moves": [
+      { "id": "zheng-1", "name": "擊石", "element": "fire", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "zheng-2", "name": "獨角衝", "element": "fire", "power": 5, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "zheng-3", "name": "五尾掃", "element": "fire", "power": 3, "accuracy": 3, "cost": 3, "target": "allEnemies" }
+    ],
+    "field": { "id": "zhange", "name": "章莪之山", "desc": "火屬性招式威力 +1。", "mods": [{ "type": "elementPower", "element": "fire", "amount": 1 }] }
+  },
+  {
+    "id": "xiangliu",
+    "name": "相柳",
+    "source": "《海外北經》",
+    "element": "water",
+    "hp": 26, "atk": 5, "def": 3, "spd": 2,
+    "lore": "共工之臣曰相柳氏，九首，以食于九山。相柳之所抵，厥為澤谿。",
+    "moves": [
+      { "id": "xiangliu-1", "name": "毒沼", "element": "water", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy",
+        "effects": [{ "type": "status", "status": "burn", "value": 1, "turns": 1, "to": "target" }] },
+      { "id": "xiangliu-2", "name": "九首噬", "element": "water", "power": 5, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "xiangliu-3", "name": "血澤", "element": "water", "power": 3, "accuracy": 3, "cost": 4, "target": "allEnemies",
+        "effects": [{ "type": "status", "status": "burn", "value": 1, "turns": 2, "to": "target" }] }
+    ],
+    "field": { "id": "gonggong", "name": "共工之臺", "desc": "每輪結束，非水屬性異獸失去 1 體力。", "mods": [{ "type": "roundEndDamage", "amount": 1, "exceptElement": "water" }] }
+  },
+  {
+    "id": "huashe",
+    "name": "化蛇",
+    "source": "《中山經》",
+    "element": "water",
+    "hp": 20, "atk": 4, "def": 2, "spd": 6,
+    "lore": "陽山，有獸焉，其狀如人面而豺身，鳥翼而蛇行，其音如叱呼，見則其邑大水。",
+    "moves": [
+      { "id": "huashe-1", "name": "叱呼", "element": "water", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "huashe-2", "name": "洪水", "element": "water", "power": 4, "accuracy": 3, "cost": 3, "target": "allEnemies" },
+      { "id": "huashe-3", "name": "振翼", "element": "water", "power": 0, "accuracy": 1, "cost": 1, "target": "self",
+        "effects": [{ "type": "status", "status": "spdUp", "value": 2, "turns": 2, "to": "self" }] }
+    ],
+    "field": { "id": "yangshan", "name": "陽山", "desc": "水屬性招式威力 +1。", "mods": [{ "type": "elementPower", "element": "water", "amount": 1 }] }
+  },
+  {
+    "id": "fuzhu",
+    "name": "夫諸",
+    "source": "《中山經》",
+    "element": "water",
+    "hp": 22, "atk": 3, "def": 4, "spd": 4,
+    "lore": "敖岸之山，有獸焉，其狀如白鹿而四角，名曰夫諸，見則其邑大水。",
+    "moves": [
+      { "id": "fuzhu-1", "name": "四角觸", "element": "water", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "fuzhu-2", "name": "大水", "element": "water", "power": 5, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "fuzhu-3", "name": "鹿鳴", "element": "water", "power": 0, "accuracy": 1, "cost": 2, "target": "ally",
+        "effects": [{ "type": "status", "status": "defUp", "value": 2, "turns": 2, "to": "target" }] }
+    ],
+    "field": { "id": "aoan", "name": "敖岸之山", "desc": "水屬性異獸防禦 +1。", "mods": [{ "type": "stat", "stat": "def", "amount": 1, "element": "water" }] }
+  },
+  {
+    "id": "wenyaoyu",
+    "name": "文鰩魚",
+    "source": "《西山經》",
+    "element": "water",
+    "hp": 16, "atk": 3, "def": 2, "spd": 8,
+    "lore": "觀水多文鰩魚，狀如鯉魚，魚身而鳥翼，常行西海，游於東海，以夜飛。見則天下大穰。",
+    "moves": [
+      { "id": "wenyaoyu-1", "name": "夜飛", "element": "water", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "wenyaoyu-2", "name": "躍浪", "element": "water", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy",
+        "effects": [{ "type": "status", "status": "spdDown", "value": 1, "turns": 2, "to": "target" }] },
+      { "id": "wenyaoyu-3", "name": "大穰", "element": "water", "power": 0, "accuracy": 1, "cost": 1, "target": "ally",
+        "effects": [{ "type": "resource", "amount": 3, "to": "target" }] }
+    ],
+    "field": { "id": "guanshui", "name": "觀水", "desc": "每輪結束，資源額外回復 1 點。", "mods": [{ "type": "resourceRegen", "amount": 1 }] }
+  },
+  {
+    "id": "chiru",
+    "name": "赤鱬",
+    "source": "《南山經》",
+    "element": "water",
+    "hp": 22, "atk": 4, "def": 3, "spd": 4,
+    "lore": "英水出焉，其中多赤鱬，其狀如魚而人面，其音如鴛鴦，食之不疥。",
+    "moves": [
+      { "id": "chiru-1", "name": "鴛鴦聲", "element": "water", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "chiru-2", "name": "潛流", "element": "water", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "chiru-3", "name": "清疥", "element": "water", "power": 0, "accuracy": 1, "cost": 2, "target": "ally",
+        "effects": [{ "type": "heal", "amount": 4, "to": "target" }] }
+    ],
+    "field": { "id": "yingshui", "name": "英水", "desc": "每輪結束，水屬性異獸回復 1 體力。", "mods": [{ "type": "roundEndHeal", "amount": 1, "element": "water" }] }
+  },
+  {
+    "id": "qiongqi",
+    "name": "窮奇",
+    "source": "《西山經》",
+    "element": "wind",
+    "hp": 24, "atk": 6, "def": 3, "spd": 4,
+    "lore": "邽山，其上有獸焉，其狀如牛，蝟毛，名曰窮奇，音如獆狗，是食人。",
+    "moves": [
+      { "id": "qiongqi-1", "name": "獆狗", "element": "wind", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "qiongqi-2", "name": "食人", "element": "wind", "power": 6, "accuracy": 3, "cost": 3, "target": "enemy" },
+      { "id": "qiongqi-3", "name": "蝟毛", "element": "wind", "power": 0, "accuracy": 2, "cost": 2, "target": "enemy",
+        "effects": [{ "type": "status", "status": "defDown", "value": 2, "turns": 2, "to": "target" }] }
+    ],
+    "field": { "id": "guishan", "name": "邽山", "desc": "所有異獸防禦 -1。", "mods": [{ "type": "stat", "stat": "def", "amount": -1 }] }
+  },
+  {
+    "id": "tiangou",
+    "name": "天狗",
+    "source": "《西山經》",
+    "element": "wind",
+    "hp": 18, "atk": 4, "def": 2, "spd": 7,
+    "lore": "陰山，有獸焉，其狀如貍而白首，名曰天狗，其音如榴榴，可以禦凶。",
+    "moves": [
+      { "id": "tiangou-1", "name": "榴榴", "element": "wind", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "tiangou-2", "name": "疾撲", "element": "wind", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "tiangou-3", "name": "禦凶", "element": "wind", "power": 0, "accuracy": 1, "cost": 2, "target": "ally",
+        "effects": [{ "type": "status", "status": "shield", "value": 2, "turns": 2, "to": "target" }] }
+    ],
+    "field": { "id": "yinshan", "name": "陰山", "desc": "所有招式命中門檻 -1（更容易命中）。", "mods": [{ "type": "accuracy", "amount": -1 }] }
+  },
+  {
+    "id": "chenghuang",
+    "name": "乘黃",
+    "source": "《海外西經》",
+    "element": "wind",
+    "hp": 20, "atk": 3, "def": 3, "spd": 6,
+    "lore": "白民之國，有乘黃，其狀如狐，其背上有角，乘之壽二千歲。",
+    "moves": [
+      { "id": "chenghuang-1", "name": "角撞", "element": "wind", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "chenghuang-2", "name": "長風", "element": "wind", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "chenghuang-3", "name": "千歲", "element": "wind", "power": 0, "accuracy": 1, "cost": 3, "target": "ally",
+        "effects": [{ "type": "status", "status": "regen", "value": 2, "turns": 3, "to": "target" }] }
+    ],
+    "field": { "id": "baimin", "name": "白民之國", "desc": "風屬性異獸速度 +1。", "mods": [{ "type": "stat", "stat": "spd", "amount": 1, "element": "wind" }] }
+  },
+  {
+    "id": "jingwei",
+    "name": "精衛",
+    "source": "《北山經》",
+    "element": "wind",
+    "hp": 16, "atk": 3, "def": 2, "spd": 8,
+    "lore": "發鳩之山，有鳥焉，其狀如烏，文首，白喙，赤足，名曰精衛。常銜西山之木石，以堙於東海。",
+    "moves": [
+      { "id": "jingwei-1", "name": "銜石", "element": "wind", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "jingwei-2", "name": "填海", "element": "wind", "power": 3, "accuracy": 3, "cost": 2, "target": "enemy",
+        "effects": [{ "type": "status", "status": "defDown", "value": 1, "turns": 3, "to": "target" }] },
+      { "id": "jingwei-3", "name": "不屈", "element": "wind", "power": 0, "accuracy": 1, "cost": 1, "target": "self",
+        "effects": [{ "type": "status", "status": "atkUp", "value": 2, "turns": 3, "to": "self" }] }
+    ],
+    "field": { "id": "fajiu", "name": "發鳩之山", "desc": "風屬性招式威力 +1。", "mods": [{ "type": "elementPower", "element": "wind", "amount": 1 }] }
+  },
+  {
+    "id": "luanniao",
+    "name": "鸞鳥",
+    "source": "《西山經》",
+    "element": "wind",
+    "hp": 22, "atk": 3, "def": 3, "spd": 5,
+    "lore": "女床之山，有鳥焉，其狀如翟而五采文，名曰鸞鳥，見則天下安寧。",
+    "moves": [
+      { "id": "luanniao-1", "name": "五采", "element": "wind", "power": 2, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "luanniao-2", "name": "風翔", "element": "wind", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "luanniao-3", "name": "鸞鳴", "element": "wind", "power": 0, "accuracy": 1, "cost": 2, "target": "ally",
+        "effects": [{ "type": "status", "status": "atkUp", "value": 2, "turns": 2, "to": "target" }] },
+      { "id": "luanniao-4", "name": "安寧", "element": "wind", "power": 0, "accuracy": 1, "cost": 4, "target": "ally",
+        "effects": [{ "type": "heal", "amount": 5, "to": "target" }, { "type": "status", "status": "shield", "value": 1, "turns": 2, "to": "target" }] }
+    ],
+    "field": { "id": "nuchuang", "name": "女床之山", "desc": "所有異獸防禦 +1。", "mods": [{ "type": "stat", "stat": "def", "amount": 1 }] }
+  },
+  {
+    "id": "kui",
+    "name": "夔",
+    "source": "《大荒東經》",
+    "element": "thunder",
+    "hp": 26, "atk": 5, "def": 4, "spd": 2,
+    "lore": "東海中有流波山，其上有獸，狀如牛，蒼身而無角，一足，出入水則必風雨，其光如日月，其聲如雷，其名曰夔。",
+    "moves": [
+      { "id": "kui-1", "name": "雷吼", "element": "thunder", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "kui-2", "name": "夔鼓", "element": "thunder", "power": 3, "accuracy": 4, "cost": 3, "target": "allEnemies",
+        "effects": [{ "type": "status", "status": "stun", "value": 1, "turns": 1, "to": "target" }] },
+      { "id": "kui-3", "name": "風雨", "element": "thunder", "power": 6, "accuracy": 4, "cost": 4, "target": "enemy" }
+    ],
+    "field": { "id": "liubo", "name": "流波山", "desc": "雷屬性招式威力 +1。", "mods": [{ "type": "elementPower", "element": "thunder", "amount": 1 }] }
+  },
+  {
+    "id": "leishen",
+    "name": "雷神",
+    "source": "《海內東經》",
+    "element": "thunder",
+    "hp": 24, "atk": 5, "def": 3, "spd": 4,
+    "lore": "雷澤中有雷神，龍身而人頭，鼓其腹。",
+    "moves": [
+      { "id": "leishen-1", "name": "鼓腹", "element": "thunder", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "leishen-2", "name": "霹靂", "element": "thunder", "power": 5, "accuracy": 4, "cost": 3, "target": "enemy",
+        "effects": [{ "type": "status", "status": "stun", "value": 1, "turns": 1, "to": "target" }] },
+      { "id": "leishen-3", "name": "震懾", "element": "thunder", "power": 0, "accuracy": 3, "cost": 2, "target": "enemy",
+        "effects": [{ "type": "status", "status": "spdDown", "value": 2, "turns": 2, "to": "target" }] }
+    ],
+    "field": { "id": "leize", "name": "雷澤", "desc": "雷屬性異獸攻擊 +1。", "mods": [{ "type": "stat", "stat": "atk", "amount": 1, "element": "thunder" }] }
+  },
+  {
+    "id": "yinglong",
+    "name": "應龍",
+    "source": "《大荒東經》",
+    "element": "thunder",
+    "hp": 24, "atk": 6, "def": 3, "spd": 5,
+    "lore": "大荒東北隅中，有山名曰凶犁土丘。應龍處南極，殺蚩尤與夸父，不得復上。",
+    "moves": [
+      { "id": "yinglong-1", "name": "龍爪", "element": "thunder", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "yinglong-2", "name": "畜水", "element": "water", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "yinglong-3", "name": "斬蚩尤", "element": "thunder", "power": 7, "accuracy": 4, "cost": 5, "target": "enemy" }
+    ],
+    "field": { "id": "xiongli", "name": "凶犁土丘", "desc": "大雨傾盆：所有招式命中門檻 +1（更難命中）。", "mods": [{ "type": "accuracy", "amount": 1 }] }
+  },
+  {
+    "id": "zhuyin",
+    "name": "燭陰",
+    "source": "《海外北經》",
+    "element": "thunder",
+    "hp": 22, "atk": 4, "def": 3, "spd": 5,
+    "lore": "鍾山之神，名曰燭陰，視為晝，瞑為夜，吹為冬，呼為夏，息為風。",
+    "moves": [
+      { "id": "zhuyin-1", "name": "燭光", "element": "thunder", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "zhuyin-2", "name": "瞑為夜", "element": "thunder", "power": 0, "accuracy": 4, "cost": 2, "target": "enemy",
+        "effects": [{ "type": "status", "status": "stun", "value": 1, "turns": 1, "to": "target" }] },
+      { "id": "zhuyin-3", "name": "息為風", "element": "wind", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy" },
+      { "id": "zhuyin-4", "name": "鍾山之雷", "element": "thunder", "power": 5, "accuracy": 3, "cost": 3, "target": "enemy" }
+    ],
+    "field": { "id": "zhongshan", "name": "鍾山", "desc": "雷屬性異獸速度 +1。", "mods": [{ "type": "stat", "stat": "spd", "amount": 1, "element": "thunder" }] }
+  },
+  {
+    "id": "paoxiao",
+    "name": "狍鴞",
+    "source": "《北山經》",
+    "element": "thunder",
+    "hp": 26, "atk": 6, "def": 2, "spd": 3,
+    "lore": "鉤吾之山，有獸焉，其狀羊身人面，其目在腋下，虎齒人爪，其音如嬰兒，名曰狍鴞，是食人。",
+    "moves": [
+      { "id": "paoxiao-1", "name": "噬咬", "element": "thunder", "power": 3, "accuracy": 2, "cost": 0, "target": "enemy" },
+      { "id": "paoxiao-2", "name": "貪食", "element": "thunder", "power": 4, "accuracy": 3, "cost": 2, "target": "enemy",
+        "effects": [{ "type": "heal", "amount": 3, "to": "self" }] },
+      { "id": "paoxiao-3", "name": "吞天", "element": "thunder", "power": 7, "accuracy": 4, "cost": 5, "target": "enemy" }
+    ],
+    "field": { "id": "gouwu", "name": "鉤吾之山", "desc": "每輪結束，所有異獸失去 1 體力。", "mods": [{ "type": "roundEndDamage", "amount": 1 }] }
+  }
+]
