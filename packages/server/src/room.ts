@@ -168,6 +168,7 @@ export class Room {
     this.seats.forEach((s, i) => this.candidates.set(s.id, { beasts: beastHands[i], items: itemHands[i] }));
     this.picks.clear();
     this.game = null;
+    this.lastLog = [];
     this.endReason = undefined;
     this.phase = 'draft';
     return ok;
@@ -321,6 +322,7 @@ export class Room {
     if (this.phase !== 'ended') return fail('對局尚未結束');
     this.phase = 'lobby';
     this.game = null;
+    this.lastLog = [];
     this.endReason = undefined;
     this.candidates.clear();
     return ok;

@@ -30,6 +30,12 @@ interface ParsedFireAttack {
   targets: { uid: string; hit: boolean; damage?: number; eff?: 'super' | 'weak' | 'normal' }[];
 }
 
+/** 紀錄屬於第幾輪（紀錄第一筆是 { t: 'round' }） */
+function logRound(log: LogEntry[] | undefined): number | null {
+  const head = log?.find((e) => e.t === 'round');
+  return head && head.t === 'round' ? head.round : null;
+}
+
 /** 從戰鬥紀錄中擷取火屬性攻擊事件 */
 function extractFireAttacks(log: LogEntry[]): ParsedFireAttack[] {
   const result: ParsedFireAttack[] = [];
@@ -94,7 +100,9 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const [fireAnim, setFireAnim] = useState<FireAttackAnim | null>(null);
   const [castingUid, setCastingUid] = useState<string | null>(null);
   const [hitUids, setHitUids] = useState<Set<string>>(new Set());
-  const lastLogRef = useRef<LogEntry[] | null>(null);
+  // 已播放過動畫的回合。伺服器每次更新房間都會附上同一份 lastLog，
+  // 所以只在「新的一輪」出現時播放一次；進入畫面時已存在的紀錄（重新整理、新開局）不播放。
+  const playedRoundRef = useRef<number | null>(logRound(view.lastLog));
   const animTimersRef = useRef<number[]>([]);
 
   const clearAnimTimers = () => {
@@ -138,8 +146,9 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
 
   useEffect(() => {
     const log = view.lastLog ?? [];
-    if (lastLogRef.current === log) return;
-    lastLogRef.current = log;
+    const round = logRound(log);
+    if (round === null || (playedRoundRef.current !== null && round <= playedRoundRef.current)) return;
+    playedRoundRef.current = round;
     const attacks = extractFireAttacks(log);
     if (attacks.length > 0) {
       const raf = window.requestAnimationFrame(() => playFireSequence(attacks));
