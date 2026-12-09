@@ -159,7 +159,7 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
 
   // 同速招式：先依目前狀態全部算好，再一起套用，達成「同時」
   type Pending =
-    | { kind: 'damage'; target: BeastInstance; amount: number; base: number; eff: 'super' | 'weak' | 'normal' }
+    | { kind: 'damage'; target: BeastInstance; element: Move['element']; amount: number; base: number; eff: 'super' | 'weak' | 'normal' }
     | { kind: 'effect'; apply: () => void };
   const pending: Pending[] = [];
 
@@ -186,6 +186,9 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
       beast: beastName(actor),
       move: move.name,
       target: move.target === 'allEnemies' ? '對方全體' : targets.map(beastName).join('、'),
+      element: move.element,
+      actorUid: actor.uid,
+      targetUids: targets.map((t) => t.uid),
     });
 
     const roll = rollD6(rng);
@@ -197,7 +200,7 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
     for (const target of targets) {
       if (move.power > 0) {
         const d = computeDamage(state, actor, target, move);
-        pending.push({ kind: 'damage', target, ...d });
+        pending.push({ kind: 'damage', target, element: move.element, ...d });
       }
     }
     for (const eff of move.effects ?? []) {
@@ -217,7 +220,16 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
   for (const p of pending) {
     if (p.kind === 'damage') {
       p.target.hp = Math.max(0, p.target.hp - p.amount);
-      log.push({ t: 'damage', target: beastName(p.target), amount: p.amount, base: p.base, eff: p.eff, hpLeft: p.target.hp });
+      log.push({
+        t: 'damage',
+        target: beastName(p.target),
+        targetUid: p.target.uid,
+        element: p.element,
+        amount: p.amount,
+        base: p.base,
+        eff: p.eff,
+        hpLeft: p.target.hp,
+      });
     }
   }
   // 傷害先套用；體力歸零者不再接受治療／狀態

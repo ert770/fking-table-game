@@ -170,12 +170,23 @@ export type LogEntry =
   | { t: 'switch'; player: string; from: string; to: string }
   | { t: 'enter'; player: string; beast: string }
   | { t: 'field'; fields: string[] }
-  | { t: 'use'; player: string; beast: string; move: string; target?: string }
+  | {
+      t: 'use';
+      player: string;
+      beast: string;
+      move: string;
+      target?: string;
+      element?: Element;
+      actorUid?: string;
+      targetUids?: string[];
+    }
   | { t: 'cancel'; player: string; beast: string; reason: 'fainted' | 'stunned' | 'noTarget' }
   | { t: 'roll'; beast: string; roll: number; need: number; hit: boolean }
   | {
       t: 'damage';
       target: string;
+      targetUid?: string;
+      element?: Element;
       amount: number;
       base: number;
       eff: 'super' | 'weak' | 'normal';
