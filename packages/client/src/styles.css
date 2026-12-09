@@ -1722,13 +1722,54 @@ p {
   transition: width 0.7s 0.3s ease-out;
 }
 
+/* 系統設定「減少動態效果」時：拿掉位移、震動、縮放，保留淡入淡出，
+   讓場地展開、傷害數字、倒下等資訊仍然看得到 */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-delay: 0ms !important;
-    transition-duration: 0.01ms !important;
+  .bcard.shake,
+  .bcard.fainted.shake,
+  .lunge-up,
+  .lunge-down,
+  .round-badge,
+  .logo-sub,
+  .fr-tag,
+  .result-seal,
+  .ko-stamp {
+    animation-name: fade !important;
+  }
+  .enter,
+  .deal,
+  .screen,
+  .move-grid > .move,
+  .fr-art .art-img,
+  .fr-source {
+    animation-name: fade !important;
+  }
+  .float {
+    animation-name: float-fade !important;
+  }
+  .field-reveal {
+    animation-name: fade-out !important;
+  }
+  .bcard.selected,
+  .bcard.tappable:hover {
+    transform: none;
+  }
+}
+@keyframes float-fade {
+  0% {
+    opacity: 0;
+  }
+  15%,
+  75% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }
 .bcard:focus-visible,
@@ -1780,5 +1821,346 @@ p {
   }
   .battle .field-strip {
     padding: 0.2rem 0;
+  }
+}
+
+/* ───────── 卡面（TCG 版型：名稱／體力／屬性 → 大插畫 → 招式 → 數值 → 場地） ───────── */
+.size-xl {
+  --w: min(300px, 78vw);
+  font-size: 0.95rem;
+}
+.bcard {
+  font-size: calc(var(--w) * 0.058);
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='40'%3E%3Cpath d='M4 12 C4 6 10 6 12 10 C14 6 20 6 20 12' fill='none' stroke='%231c1a17' stroke-opacity='.08'/%3E%3C/svg%3E")
+      0 0 / calc(var(--w) * 0.16),
+    linear-gradient(#fbf7ee, #f2e9d6);
+}
+.size-sm {
+  font-size: calc(var(--w) * 0.15);
+}
+.bcard-top {
+  align-items: center;
+}
+.bcard-top .bcard-name {
+  flex: 1;
+  font-size: 1.25em;
+}
+.bcard-top .bcard-hp {
+  font-size: 1.3em;
+  line-height: 1;
+}
+.bcard-top .bcard-hp small {
+  font-size: 0.45em;
+  vertical-align: middle;
+}
+.bcard-top .seal {
+  width: 1.5em;
+  height: 1.5em;
+  font-size: 0.85em;
+  border-radius: 50%;
+  transform: none;
+}
+.size-sm .bcard-top .seal {
+  display: none;
+}
+.bcard-art .art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bcard.full .bcard-art {
+  flex: none;
+  aspect-ratio: 4 / 3;
+}
+.bcard-sub {
+  font-size: 0.7em;
+  font-style: italic;
+  color: var(--ink-soft);
+  text-align: center;
+  border-bottom: 1px solid rgba(28, 26, 23, 0.2);
+  padding-bottom: 0.15em;
+}
+.bcard-moves {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25em;
+}
+.bcard-moves li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.35em;
+}
+.bm-cost {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.12em;
+  width: 2.2em;
+}
+.bm-cost i {
+  width: 0.62em;
+  height: 0.62em;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #4a4438, var(--ink));
+}
+.bm-cost i.free {
+  background: none;
+  border: 1px solid var(--ink-soft);
+}
+.bm-name {
+  font-weight: 900;
+  line-height: 1.15;
+  min-width: 0;
+}
+.bm-name small {
+  display: block;
+  font-weight: 500;
+  font-size: 0.68em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bm-name small .seal {
+  width: 1.2em;
+  height: 1.2em;
+  font-size: 0.85em;
+  vertical-align: -0.2em;
+}
+.bm-power {
+  font-family: var(--brush);
+  font-size: 1.55em;
+  line-height: 1;
+  min-width: 1em;
+  text-align: right;
+}
+.bcard.full .bcard-stats {
+  border-top: 1px solid rgba(28, 26, 23, 0.25);
+  padding-top: 0.2em;
+}
+.bcard-field {
+  font-size: 0.72em;
+  text-align: center;
+  background: rgba(28, 26, 23, 0.06);
+  border-radius: 0.3em;
+  padding: 0.15em 0.3em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bcard-item {
+  font-size: 0.75em;
+}
+/* 道具卡 */
+.icard-art {
+  position: relative;
+  height: auto;
+  aspect-ratio: 1;
+  overflow: hidden;
+}
+.icard-art .art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.icard-tag {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 0.62rem;
+  background: var(--seal);
+  color: #fff;
+  padding: 0.05rem 0.3rem;
+  border-radius: 3px;
+  writing-mode: vertical-rl;
+}
+/* 選卡畫面：完整卡面 */
+.draft .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(170px, 45vw), 1fr));
+}
+.draft .size-lg {
+  --w: min(190px, 44vw);
+}
+@media (min-width: 900px) {
+  .draft .size-lg {
+    --w: 210px;
+  }
+  .draft .card-grid.items {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+.detail-card {
+  display: flex;
+  justify-content: center;
+}
+
+/* ───────── 場地：登場時水墨暈開，之後留在牌桌背景 ───────── */
+.battle {
+  position: relative;
+  isolation: isolate;
+}
+.battle::before {
+  content: '';
+  position: absolute;
+  inset: -0.5rem;
+  z-index: -1;
+  background-image:
+    linear-gradient(var(--paper) 0%, rgba(243, 236, 220, 0.55) 30%, rgba(243, 236, 220, 0.55) 70%, var(--paper) 100%),
+    var(--field-bg, none);
+  background-size: cover;
+  background-position: center;
+  opacity: 0.55;
+  border-radius: 16px;
+  transition: opacity 0.8s;
+  filter: grayscale(0.3);
+}
+.field-reveal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 1rem;
+  pointer-events: none;
+  animation: fr-out 0.6s 2.2s ease-in forwards;
+}
+@keyframes fr-out {
+  to {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+.fr-panel {
+  position: relative;
+  width: min(620px, 94vw);
+  aspect-ratio: 16 / 7;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  box-shadow: 0 14px 40px rgba(28, 26, 23, 0.45);
+  background: #f3ecdc;
+  /* 墨從中央暈開 */
+  animation: ink-spread 0.9s cubic-bezier(0.3, 0.7, 0.2, 1) backwards;
+}
+@keyframes ink-spread {
+  from {
+    clip-path: circle(0% at 50% 55%);
+    filter: blur(6px) contrast(1.4);
+  }
+  60% {
+    filter: blur(1px);
+  }
+  to {
+    clip-path: circle(80% at 50% 55%);
+    filter: none;
+  }
+}
+.fr-art {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 70' preserveAspectRatio='none'%3E%3Cpath d='M0 70 L0 40 C15 28 25 14 40 22 C55 30 62 6 80 12 C98 18 104 34 120 26 C136 18 148 28 160 24 L160 70Z' fill='%231c1a17' fill-opacity='.22'/%3E%3Cpath d='M0 70 L0 55 C25 46 40 52 60 48 C85 43 100 58 125 50 C140 46 150 50 160 49 L160 70Z' fill='%231c1a17' fill-opacity='.3'/%3E%3C/svg%3E")
+      bottom / 100% 100% no-repeat,
+    radial-gradient(ellipse at 50% 30%, #fbf7ee, #e9dfc8);
+}
+.fr-art .art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: drift 3s ease-out both;
+}
+@keyframes drift {
+  from {
+    transform: scale(1.12) translateY(8px);
+  }
+}
+.fr-art .glyph {
+  display: none;
+}
+.fr-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 0.8rem 1.1rem 0.9rem;
+  background: linear-gradient(transparent, rgba(243, 236, 220, 0.92) 35%);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'source source'
+    'title tag'
+    'desc desc';
+  align-items: end;
+  gap: 0.1rem 0.6rem;
+}
+.fr-source {
+  grid-area: source;
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+  animation: slip-in 0.4s 0.5s backwards;
+}
+.fr-title {
+  grid-area: title;
+  font-family: var(--brush);
+  font-size: clamp(1.8rem, 7vw, 2.6rem);
+  line-height: 1.1;
+  animation: brush-wipe 0.8s 0.45s cubic-bezier(0.6, 0, 0.3, 1) both;
+}
+.fr-stack {
+  font-size: 0.55em;
+  color: var(--seal);
+  margin-left: 0.3em;
+}
+.fr-tag {
+  grid-area: tag;
+  background: var(--seal);
+  color: #fff;
+  font-family: var(--brush);
+  padding: 0.15rem 0.7rem;
+  border-radius: 3px;
+  transform: rotate(-3deg);
+  animation: stamp-small 0.45s 0.9s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.fr-desc {
+  grid-area: desc;
+  font-weight: 700;
+  font-size: 0.95rem;
+  animation: ink-in 0.6s 1s both;
+}
+/* 場地條：被取代時輕輕閃一下 */
+.field-tag {
+  animation: ink-in 0.6s 0.9s ease-out both;
+}
+/* 選卡格線：欄寬 = 卡寬，避免重疊 */
+.draft {
+  --cw: min(176px, 44vw);
+}
+.draft .card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(var(--cw), 1fr));
+}
+.draft .card-grid .size-lg {
+  --w: var(--cw);
+}
+@media (min-width: 900px) {
+  .draft {
+    --cw: 200px;
+    max-width: 1100px;
   }
 }
