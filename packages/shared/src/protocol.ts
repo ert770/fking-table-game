@@ -1,7 +1,7 @@
 /**
  * 前後端共用的 Socket.IO 事件與資料格式。
  */
-import type { Action, GameState, Mode, TeamId } from './types';
+import type { Action, GameState, LogEntry, Mode, TeamId } from './types';
 
 export type RoomPhase = 'lobby' | 'draft' | 'lead' | 'battle' | 'replace' | 'ended';
 
@@ -26,6 +26,8 @@ export interface RoomView {
   draft?: { beasts: string[]; items: string[] };
   /** 對戰狀態（draft 前為 null；暗選首發時看不到對手首發） */
   game: GameState | null;
+  /** 最近一次結算的紀錄（供客戶端播放攻擊動畫） */
+  lastLog?: LogEntry[];
   /** 行動截止時間（epoch ms），null 表示不限時 */
   deadline: number | null;
   /** 斷線逾時等造成的結束原因 */

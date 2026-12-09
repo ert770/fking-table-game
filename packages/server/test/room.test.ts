@@ -112,6 +112,21 @@ describe('Room 流程', () => {
     }
   });
 
+  it('結算後提供本輪紀錄；再來一局時清空，避免新局重播上一局的動畫', () => {
+    const { room, tokens } = setup('1v1', 3);
+    room.start('t1');
+    draftAll(room, tokens);
+    playToEnd(room, tokens);
+    const log = room.viewFor('t1')!.lastLog!;
+    expect(log.length).toBeGreaterThan(0);
+    expect(log[0]).toMatchObject({ t: 'round' });
+    expect(room.rematch('t1').ok).toBe(true);
+    expect(room.viewFor('t1')!.lastLog).toEqual([]);
+    room.start('t1');
+    expect(room.viewFor('t1')!.lastLog).toEqual([]);
+    room.dispose();
+  });
+
   it('斷線逾時判該隊落敗；重連則恢復', () => {
     const { room, tokens } = setup('1v1');
     room.start('t1');

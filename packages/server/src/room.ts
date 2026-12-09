@@ -14,6 +14,7 @@ import {
   type Action,
   type DraftPick,
   type GameState,
+  type LogEntry,
   type Mode,
   type RoomPhase,
   type RoomView,
@@ -60,6 +61,7 @@ export class Room {
   private leads = new Map<string, number>();
   private actions = new Map<string, Action>();
   private replacements = new Map<string, number>();
+  private lastLog: LogEntry[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -166,6 +168,7 @@ export class Room {
     this.seats.forEach((s, i) => this.candidates.set(s.id, { beasts: beastHands[i], items: itemHands[i] }));
     this.picks.clear();
     this.game = null;
+    this.lastLog = [];
     this.endReason = undefined;
     this.phase = 'draft';
     return ok;
@@ -253,6 +256,7 @@ export class Room {
     }
     const r = resolveRound(game, acts, this.rng);
     this.game = r.state;
+    this.lastLog = r.log;
 
     if (this.game.phase === 'ended') {
       this.phase = 'ended';
@@ -318,6 +322,7 @@ export class Room {
     if (this.phase !== 'ended') return fail('對局尚未結束');
     this.phase = 'lobby';
     this.game = null;
+    this.lastLog = [];
     this.endReason = undefined;
     this.candidates.clear();
     return ok;
@@ -360,6 +365,7 @@ export class Room {
       you: me.id,
       draft: this.phase === 'draft' ? this.candidates.get(me.id) : undefined,
       game,
+      lastLog: this.lastLog,
       deadline: this.deadline,
       endReason: this.endReason,
     };

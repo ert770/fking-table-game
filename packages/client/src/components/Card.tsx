@@ -120,6 +120,7 @@ export function BeastCard({
 
   return (
     <div
+      data-beast-uid={inst && size !== 'sm' ? inst.uid : undefined}
       className={[
         'bcard',
         full ? 'full' : 'compact',

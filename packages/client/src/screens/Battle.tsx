@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   FIELD_MAP,
   RULES,
@@ -11,6 +11,7 @@ import {
   type Action,
   type BeastInstance,
   type GameState,
+  type LogEntry,
   type Move,
   type PlayerState,
   type RoomView,
@@ -18,9 +19,57 @@ import {
 } from '@shanhai/shared';
 import { socket } from '../socket';
 import { BeastCard, CardDetail, ElementSeal, TARGET_TEXT, describeEffects } from '../components/Card';
+import { FireAttackOverlay, type FireAttackAnim, type FireTargetAnim } from '../components/FireAttackOverlay';
 import { useHpFloats, type Float } from '../hooks/useHpFloats';
 import { FieldReveal, fieldBackdrop } from '../components/FieldReveal';
 import { TEAM_NAME } from './Lobby';
+
+interface ParsedFireAttack {
+  moveName: string;
+  actorUid: string;
+  targets: { uid: string; hit: boolean; damage?: number; eff?: 'super' | 'weak' | 'normal' }[];
+}
+
+/** 紀錄屬於第幾輪（紀錄第一筆是 { t: 'round' }） */
+function logRound(log: LogEntry[] | undefined): number | null {
+  const head = log?.find((e) => e.t === 'round');
+  return head && head.t === 'round' ? head.round : null;
+}
+
+/** 從戰鬥紀錄中擷取火屬性攻擊事件 */
+function extractFireAttacks(log: LogEntry[]): ParsedFireAttack[] {
+  const result: ParsedFireAttack[] = [];
+  const usedDamageIdx = new Set<number>();
+
+  for (let i = 0; i < log.length; i++) {
+    const entry = log[i];
+    if (entry.t !== 'use' || entry.element !== 'fire' || !entry.actorUid || !entry.targetUids?.length) {
+      continue;
+    }
+    const next = log[i + 1];
+    const hit = next?.t === 'roll' ? next.hit : true;
+
+    const targets = entry.targetUids.map((uid) => {
+      if (!hit) return { uid, hit: false };
+      for (let j = i + 1; j < log.length; j++) {
+        const d = log[j];
+        if (d.t === 'speedGroup' || d.t === 'round') break;
+        if (d.t === 'damage' && !usedDamageIdx.has(j) && d.targetUid === uid && d.element === 'fire') {
+          usedDamageIdx.add(j);
+          return { uid, hit: true, damage: d.amount, eff: d.eff };
+        }
+      }
+      return { uid, hit: true };
+    });
+
+    result.push({
+      moveName: entry.move,
+      actorUid: entry.actorUid,
+      targets,
+    });
+  }
+  return result;
+}
 
 function useCountdown(deadline: number | null) {
   const [now, setNow] = useState(Date.now());
@@ -48,6 +97,66 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const [pendingMove, setPendingMove] = useState<Move | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [detail, setDetail] = useState<BeastInstance | null>(null);
+  const [fireAnim, setFireAnim] = useState<FireAttackAnim | null>(null);
+  const [castingUid, setCastingUid] = useState<string | null>(null);
+  const [hitUids, setHitUids] = useState<Set<string>>(new Set());
+  // 已播放過動畫的回合。伺服器每次更新房間都會附上同一份 lastLog，
+  // 所以只在「新的一輪」出現時播放一次；進入畫面時已存在的紀錄（重新整理、新開局）不播放。
+  const playedRoundRef = useRef<number | null>(logRound(view.lastLog));
+  const animTimersRef = useRef<number[]>([]);
+
+  const clearAnimTimers = () => {
+    for (const t of animTimersRef.current) window.clearTimeout(t);
+    animTimersRef.current = [];
+  };
+
+  const playFireSequence = (attacks: ParsedFireAttack[]) => {
+    clearAnimTimers();
+    if (attacks.length === 0) return;
+
+    const STEP_MS = 1000;
+    const ACTIVE_MS = 1000;
+
+    attacks.forEach((atk, idx) => {
+      const startTimer = window.setTimeout(() => {
+        const fromEl = document.querySelector(`[data-beast-uid="${atk.actorUid}"]`);
+        if (!fromEl) return;
+        const fromRect = fromEl.getBoundingClientRect();
+        const targets: FireTargetAnim[] = [];
+        for (const t of atk.targets) {
+          const el = document.querySelector(`[data-beast-uid="${t.uid}"]`);
+          if (el) targets.push({ ...t, rect: el.getBoundingClientRect() });
+        }
+        if (targets.length === 0) return;
+
+        setCastingUid(atk.actorUid);
+        setHitUids(new Set(targets.filter((t) => t.hit).map((t) => t.uid)));
+        setFireAnim({ id: Date.now() + idx, moveName: atk.moveName, fromRect, targets });
+
+        const endTimer = window.setTimeout(() => {
+          setFireAnim(null);
+          setCastingUid(null);
+          setHitUids(new Set());
+        }, ACTIVE_MS);
+        animTimersRef.current.push(endTimer);
+      }, idx * STEP_MS);
+      animTimersRef.current.push(startTimer);
+    });
+  };
+
+  useEffect(() => {
+    const log = view.lastLog ?? [];
+    const round = logRound(log);
+    if (round === null || (playedRoundRef.current !== null && round <= playedRoundRef.current)) return;
+    playedRoundRef.current = round;
+    const attacks = extractFireAttacks(log);
+    if (attacks.length > 0) {
+      const raf = window.requestAnimationFrame(() => playFireSequence(attacks));
+      return () => window.cancelAnimationFrame(raf);
+    }
+  }, [view.lastLog]);
+
+  useEffect(() => clearAnimTimers, []);
   // 每輪結算後播放一次「交鋒」動畫
   const [clash, setClash] = useState(false);
   const [lastRound, setLastRound] = useState(game.round);
@@ -114,11 +223,29 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   return (
     <div className="battle" style={fieldBackdrop(game)}>
       <FieldReveal game={game} delay={clash ? 650 : 250} />
+      {fireAnim && <FireAttackOverlay anim={fireAnim} />}
       <div className="hud">
         <KoMeter label={teamLabel(foes[0].team)} count={koCount(game, foes[0].team)} need={need} foe />
         <div className="round-badge" key={game.round}>
           <span>第 {game.round} 輪</span>
           {secs !== null && view.phase !== 'ended' && <b className={secs <= 15 ? 'urgent' : ''}>{secs}</b>}
+          {(import.meta as { env?: { DEV?: boolean } }).env?.DEV && myBeast && aliveFoes.length > 0 && (
+            <button
+              className="btn small"
+              onClick={() => {
+                const foeBeast = aliveActive(aliveFoes[0])!;
+                playFireSequence([
+                  {
+                    moveName: '焚天烈焰',
+                    actorUid: myBeast.uid,
+                    targets: [{ uid: foeBeast.uid, hit: true, damage: 12, eff: 'super' }],
+                  },
+                ]);
+              }}
+            >
+              🔥 預覽火攻
+            </button>
+          )}
         </div>
         <KoMeter label={teamLabel(me.team)} count={koCount(game, me.team)} need={need} />
       </div>
@@ -129,6 +256,8 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         game={game}
         floats={floats}
         targeting={targeting}
+        castingUid={castingUid}
+        hitUids={hitUids}
         onActive={tapActive}
         onBench={tapBench}
         clash={clash}
@@ -143,6 +272,8 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         game={game}
         floats={floats}
         targeting={targeting}
+        castingUid={castingUid}
+        hitUids={hitUids}
         onActive={tapActive}
         onBench={tapBench}
         clash={clash}
@@ -280,6 +411,8 @@ function Side({
   game,
   floats,
   targeting,
+  castingUid,
+  hitUids,
   onActive,
   onBench,
   foe,
@@ -291,6 +424,8 @@ function Side({
   game: GameState;
   floats: Record<string, Float[]>;
   targeting: (p: PlayerState) => boolean;
+  castingUid: string | null;
+  hitUids: Set<string>;
   onActive: (p: PlayerState, b: BeastInstance) => void;
   onBench: (p: PlayerState, idx: number) => void;
   foe?: boolean;
@@ -341,6 +476,9 @@ function Side({
                       size={duo ? 'md' : 'lg'}
                       targetable={targeting(p) && !b.fainted}
                       floats={floats[b.uid]}
+                      anim={
+                        b.uid === castingUid ? 'anim-fire-cast' : hitUids.has(b.uid) ? 'anim-fire-hit' : undefined
+                      }
                       onClick={() => onActive(p, b)}
                     />
                   </div>
