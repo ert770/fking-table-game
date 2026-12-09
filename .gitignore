@@ -4,3 +4,6 @@ dist/
 .env
 .DS_Store
 .claude/
+
+# 原始高解析度卡圖（很大，只提交 public/cards 裡壓縮後的 WebP）
+artwork/
