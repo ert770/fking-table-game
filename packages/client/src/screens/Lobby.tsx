@@ -19,11 +19,19 @@ export default function Lobby({ view, onError }: { view: RoomView; onError: (m: 
     onError('已複製邀請連結');
   };
 
+  const copyCode = () => {
+    navigator.clipboard?.writeText(view.code);
+    onError(`已複製房間號碼：${view.code}`);
+  };
+
   return (
     <div className="lobby">
       <div className="room-code-card">
         <div className="muted">房間代碼</div>
-        <div className="big-code">{view.code}</div>
+        <button type="button" className="big-code" onClick={copyCode} title="點擊複製房間號碼">
+          {view.code}
+        </button>
+        <div className="muted small code-hint">點擊房間號碼即可複製</div>
         <button className="btn small" onClick={copy}>
           複製邀請連結
         </button>

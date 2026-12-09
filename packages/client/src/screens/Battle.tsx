@@ -5,6 +5,7 @@ import {
   aliveActive,
   computeDamage,
   getBeast,
+  getItem,
   getMove,
   hitThreshold,
   koCount,
@@ -20,7 +21,7 @@ import {
   type TeamId,
 } from '@shanhai/shared';
 import { socket } from '../socket';
-import { BeastCard, CardDetail, ElementSeal, TARGET_TEXT, describeEffects } from '../components/Card';
+import { BeastCard, CardArt, CardDetail, ElementSeal, ItemCard, TARGET_TEXT, describeEffects } from '../components/Card';
 import { AttackOverlay, type AttackAnim, type AttackTargetAnim } from '../components/AttackOverlay';
 import { useHpFloats, type Float } from '../hooks/useHpFloats';
 import { FieldReveal, fieldBackdrop } from '../components/FieldReveal';
@@ -131,6 +132,12 @@ function useCountdown(deadline: number | null) {
 }
 
 type Confirm = { kind: 'switch' | 'replace'; idx: number };
+type InspectItem = {
+  itemId: string;
+  beastName: string;
+  playerName: string;
+  status: 'active' | 'bench' | 'fainted';
+};
 
 export default function Battle({ view, onError }: { view: RoomView; onError: (m: string) => void }) {
   const game = view.game!;
@@ -144,6 +151,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const [pendingMove, setPendingMove] = useState<Move | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [detail, setDetail] = useState<BeastInstance | null>(null);
+  const [inspectItem, setInspectItem] = useState<InspectItem | null>(null);
   const [atkAnims, setAtkAnims] = useState<AttackAnim[]>([]);
   /** 卡片狀態：出手中、被打中、閃過 */
   const [cardFx, setCardFx] = useState<Record<string, string>>({});
@@ -407,6 +415,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         cardFx={cardFx}
         onActive={tapActive}
         onBench={tapBench}
+        onInspectItem={setInspectItem}
         clash={clash}
         foe
       />
@@ -422,6 +431,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         cardFx={cardFx}
         onActive={tapActive}
         onBench={tapBench}
+        onInspectItem={setInspectItem}
         clash={clash}
         benchHint={canAct ? '點備戰異獸可換位' : mustReplace ? '點一隻備戰異獸替補上場' : undefined}
       />
@@ -507,6 +517,24 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
       )}
 
       {detail && <CardDetail cardId={detail.cardId} inst={detail} game={game} onClose={() => setDetail(null)} />}
+      {inspectItem && (
+        <div className="overlay" onClick={() => setInspectItem(null)}>
+          <div className="confirm" onClick={(e) => e.stopPropagation()}>
+            <ItemCard itemId={inspectItem.itemId} />
+            <p className="muted small">
+              裝備於 <b>{inspectItem.beastName}</b>（{inspectItem.playerName}） ·{' '}
+              {inspectItem.status === 'active'
+                ? '出戰中（效果生效中）'
+                : inspectItem.status === 'fainted'
+                  ? '已倒下（未生效）'
+                  : '備戰中（上場時生效）'}
+            </p>
+            <button className="btn wide" onClick={() => setInspectItem(null)}>
+              關閉
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -553,6 +581,61 @@ function FieldStrip({ game }: { game: GameState }) {
   );
 }
 
+function SupportBeastsBar({
+  players,
+  foe,
+  onInspect,
+}: {
+  players: PlayerState[];
+  foe?: boolean;
+  onInspect: (info: InspectItem) => void;
+}) {
+  const entries = players.flatMap((p) =>
+    p.beasts
+      .map((b, i) => {
+        if (!b.itemId) return null;
+        const item = getItem(b.itemId);
+        const beast = getBeast(b.cardId);
+        const status: InspectItem['status'] = b.fainted ? 'fainted' : i === p.activeIdx ? 'active' : 'bench';
+        return { uid: b.uid, item, beastName: beast.name, playerName: p.name, status };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null),
+  );
+  if (entries.length === 0) return null;
+  return (
+    <div className={`support-bar ${foe ? 'foe' : 'mine'}`}>
+      <span className="support-label">{foe ? '對手輔助異獸' : '我方輔助異獸'}</span>
+      <div className="support-list">
+        {entries.map((e) => (
+          <button
+            key={e.uid}
+            type="button"
+            className={`support-chip ${e.status}`}
+            title={`${e.item.name}（${e.beastName}）：${e.item.desc}`}
+            onClick={() =>
+              onInspect({
+                itemId: e.item.id,
+                beastName: e.beastName,
+                playerName: e.playerName,
+                status: e.status,
+              })
+            }
+          >
+            <span className="support-art">
+              <CardArt kind="items" id={e.item.id} glyph={e.item.name[0]} />
+            </span>
+            <span className="support-text">
+              <b>{e.item.name}</b>
+              <small>{e.beastName}</small>
+            </span>
+            {e.status === 'active' && <span className="support-live" title="出戰生效中" />}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function Side({
   players,
   view,
@@ -562,6 +645,7 @@ function Side({
   cardFx,
   onActive,
   onBench,
+  onInspectItem,
   foe,
   clash,
   benchHint,
@@ -574,6 +658,7 @@ function Side({
   cardFx: Record<string, string>;
   onActive: (p: PlayerState, b: BeastInstance) => void;
   onBench: (p: PlayerState, idx: number) => void;
+  onInspectItem: (info: InspectItem) => void;
   foe?: boolean;
   clash?: boolean;
   benchHint?: string;
@@ -581,6 +666,7 @@ function Side({
   const duo = players.length > 1;
   return (
     <div className={`side ${foe ? 'foe' : 'mine'} ${duo ? 'duo' : ''}`}>
+      {foe && <SupportBeastsBar players={players} foe onInspect={onInspectItem} />}
       <div className="slots">
         {players.map((p) => {
           const b = p.activeIdx !== null ? p.beasts[p.activeIdx] : null;
@@ -638,6 +724,7 @@ function Side({
         })}
       </div>
       {benchHint && <div className="bench-hint">{benchHint}</div>}
+      {!foe && <SupportBeastsBar players={players} onInspect={onInspectItem} />}
     </div>
   );
 }
