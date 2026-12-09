@@ -140,6 +140,9 @@ export function BeastCard({
     >
       {shaking && <span className="ink-splash" key={floats![0].key} />}
       {badge && <span className="bcard-badge">{badge}</span>}
+      <div className="bcard-art">
+        <CardArt kind="beasts" id={card.id} glyph={card.name[0]} />
+      </div>
       <div className="bcard-top">
         <span className="bcard-name">{card.name}</span>
         <span className="bcard-hp">
@@ -148,12 +151,14 @@ export function BeastCard({
         </span>
         <ElementSeal el={card.element} size="sm" />
       </div>
-      <div className="bcard-art">
-        <CardArt kind="beasts" id={card.id} glyph={card.name[0]} />
-        {inst && inst.itemId && size !== 'sm' && <span className="bcard-item">🐾 {getItem(inst.itemId).name}</span>}
-      </div>
+      {inst && inst.itemId && size !== 'sm' && <span className="bcard-item">🐾 {getItem(inst.itemId).name}</span>}
+      {inst && (
+        <div className="hp-track">
+          <div className={`hp-fill ${pct < 30 ? 'low' : pct < 60 ? 'mid' : ''}`} style={{ width: `${pct}%` }} />
+        </div>
+      )}
       {full && (
-        <>
+        <div className="bcard-full-info">
           <div className="bcard-sub">
             大型異獸 · {card.source}
           </div>
@@ -174,40 +179,50 @@ export function BeastCard({
               </li>
             ))}
           </ul>
-        </>
-      )}
-      {inst && (
-        <div className="hp-track">
-          <div className={`hp-fill ${pct < 30 ? 'low' : pct < 60 ? 'mid' : ''}`} style={{ width: `${pct}%` }} />
+          <div className="bcard-stats">
+            <span>攻{stat('atk')}</span>
+            <span>防{stat('def')}</span>
+            <span>速{stat('spd')}</span>
+          </div>
+          <div className="bcard-field">
+            ⛰ 登場場地：<b>{card.field.name}</b>
+          </div>
+          {inst && inst.statuses.length > 0 && size !== 'sm' && (
+            <div className="bcard-status">
+              {inst.statuses.map((s) => (
+                <span key={s.id} className={`chip st-${s.id}`} title={STATUS_DESC[s.id]}>
+                  {STATUS_NAME[s.id]}
+                  {s.value > 1 ? s.value : ''}·{s.turns}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
-      {size !== 'sm' && (
-        <div className="bcard-stats">
-          <span>攻{stat('atk')}</span>
-          <span>防{stat('def')}</span>
-          <span>速{stat('spd')}</span>
-        </div>
-      )}
-      {full && (
-        <div className="bcard-field">
-          ⛰ 登場場地：<b>{card.field.name}</b>
-        </div>
-      )}
-      {inst && size !== 'sm' && !full && (
-        <div className="pips" title="資源">
-          {Array.from({ length: RULES.maxResource }, (_, i) => (
-            <i key={i} className={i < inst.resource ? 'on' : ''} />
-          ))}
-        </div>
-      )}
-      {inst && inst.statuses.length > 0 && size !== 'sm' && (
-        <div className="bcard-status">
-          {inst.statuses.map((s) => (
-            <span key={s.id} className={`chip st-${s.id}`} title={STATUS_DESC[s.id]}>
-              {STATUS_NAME[s.id]}
-              {s.value > 1 ? s.value : ''}·{s.turns}
-            </span>
-          ))}
+      {!full && size !== 'sm' && (
+        <div className="bcard-runtime-info">
+          <div className="bcard-stats">
+            <span>攻{stat('atk')}</span>
+            <span>防{stat('def')}</span>
+            <span>速{stat('spd')}</span>
+          </div>
+          {inst && (
+            <div className="pips" title="資源">
+              {Array.from({ length: RULES.maxResource }, (_, i) => (
+                <i key={i} className={i < inst.resource ? 'on' : ''} />
+              ))}
+            </div>
+          )}
+          {inst && inst.statuses.length > 0 && (
+            <div className="bcard-status">
+              {inst.statuses.map((s) => (
+                <span key={s.id} className={`chip st-${s.id}`} title={STATUS_DESC[s.id]}>
+                  {STATUS_NAME[s.id]}
+                  {s.value > 1 ? s.value : ''}·{s.turns}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {fainted && <div className="ko-stamp">倒</div>}
@@ -243,10 +258,14 @@ export function ItemCard({
       {badge && <span className="bcard-badge">{badge}</span>}
       <div className="icard-art">
         <CardArt kind="items" id={item.id} glyph={item.name[0]} />
+      </div>
+      <div className="icard-top">
+        <span className="icard-name">{item.name}</span>
         <span className="icard-tag">小型異獸 · 道具</span>
       </div>
-      <div className="icard-name">{item.name}</div>
-      <div className="icard-desc">{item.desc}</div>
+      <div className="icard-info">
+        <div className="icard-desc">{item.desc}</div>
+      </div>
     </div>
   );
 }

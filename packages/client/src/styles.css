@@ -2181,43 +2181,86 @@ p {
   }
 }
 
-/* ── 火屬性攻擊動畫（固定 1 秒） ── */
-.bcard.anim-fire-cast {
-  animation: fireCastCard 0.45s ease-out;
+/* ───────── 屬性攻擊動畫（每招約 1 秒） ───────── */
+.atk-overlay {
+  --c1: #ff7b00; /* 主色 */
+  --c2: #ffd54f; /* 亮色 */
+  --c3: #b71c1c; /* 深色 */
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 120;
+  overflow: hidden;
+}
+.atk-water {
+  --c1: #2f7fc1;
+  --c2: #bfe6ff;
+  --c3: #0d3b66;
+}
+.atk-wind {
+  --c1: #4d9a6a;
+  --c2: #dff5e3;
+  --c3: #1f5135;
+}
+.atk-thunder {
+  --c1: #8e5cd9;
+  --c2: #f3e8ff;
+  --c3: #3b1f66;
+}
+
+/* 攻擊卡與受擊卡（顏色跟著屬性） */
+.bcard.anim-cast {
+  --glow: #ff6e14;
+  animation: atkCastCard 0.45s ease-out;
   z-index: 4;
 }
-.bcard.anim-fire-hit {
-  animation: fireHitCard 0.5s ease-out 0.3s;
+.bcard.anim-water {
+  --glow: #3a8fd6;
 }
-.bcard.anim-fire-hit::after {
+.bcard.anim-wind {
+  --glow: #5fb37d;
+}
+.bcard.anim-thunder {
+  --glow: #a46cf0;
+}
+.bcard.anim-hit {
+  --glow: rgba(255, 140, 40, 0.55);
+  animation: atkHitCard 0.5s ease-out 0.3s;
+}
+.bcard.anim-hit.anim-water {
+  --glow: rgba(60, 150, 230, 0.5);
+}
+.bcard.anim-hit.anim-wind {
+  --glow: rgba(110, 190, 140, 0.5);
+}
+.bcard.anim-hit.anim-thunder {
+  --glow: rgba(190, 140, 255, 0.6);
+  animation: atkHitJolt 0.45s steps(2, end) 0.2s;
+}
+.bcard.anim-hit::after {
   content: '';
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: radial-gradient(circle, rgba(255, 160, 40, 0.55), rgba(192, 57, 43, 0.35) 70%, transparent);
+  background: radial-gradient(circle, var(--glow), transparent 75%);
   pointer-events: none;
   opacity: 0;
-  animation: fireScorchFlash 0.5s ease-out 0.3s;
+  animation: atkFlash 0.5s ease-out 0.3s;
 }
-
-@keyframes fireCastCard {
-  0% {
+@keyframes atkCastCard {
+  0%,
+  100% {
     transform: scale(1);
-    box-shadow: 0 0 0 rgba(255, 90, 20, 0);
+    box-shadow: 0 0 0 transparent;
   }
   35% {
     transform: scale(1.06) translateY(-4px);
     box-shadow:
-      0 0 22px rgba(255, 110, 20, 0.8),
-      0 0 8px rgba(255, 220, 120, 0.9);
-  }
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 rgba(255, 90, 20, 0);
+      0 0 22px var(--glow),
+      0 0 8px #fff;
   }
 }
-
-@keyframes fireHitCard {
+@keyframes atkHitCard {
   0%,
   100% {
     transform: translate(0, 0);
@@ -2235,43 +2278,47 @@ p {
     transform: translate(5px, -2px) rotate(0.8deg);
   }
 }
-
-@keyframes fireScorchFlash {
-  0% {
-    opacity: 0;
+@keyframes atkHitJolt {
+  0%,
+  100% {
+    transform: translate(0, 0);
+    filter: none;
   }
+  25% {
+    transform: translate(-4px, 1px);
+    filter: brightness(1.8) saturate(0.3);
+  }
+  50% {
+    transform: translate(4px, -1px);
+    filter: invert(0.15) brightness(1.4);
+  }
+  75% {
+    transform: translate(-3px, 0);
+    filter: brightness(1.6);
+  }
+}
+@keyframes atkFlash {
   25% {
     opacity: 1;
   }
-  100% {
-    opacity: 0;
-  }
 }
 
-.fire-overlay {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 120;
-  overflow: hidden;
-}
-
-.fire-move-banner {
+/* 招式名稱標籤 */
+.atk-banner {
   position: fixed;
   transform: translate(-50%, -100%);
-  background: linear-gradient(135deg, #8b1e12, #d35400);
-  color: #fff6e5;
-  border: 1px solid #f39c12;
+  background: linear-gradient(135deg, var(--c3), var(--c1));
+  color: #fff;
+  border: 1px solid var(--c2);
   padding: 0.25rem 0.75rem;
   border-radius: 999px;
   font-weight: bold;
   font-size: 0.9rem;
-  box-shadow: 0 4px 14px rgba(192, 57, 43, 0.45);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--c1) 50%, transparent);
   white-space: nowrap;
-  animation: fireBannerPop 1s ease-out forwards;
+  animation: atkBannerPop 1s ease-out forwards;
 }
-
-@keyframes fireBannerPop {
+@keyframes atkBannerPop {
   0% {
     opacity: 0;
     transform: translate(-50%, -60%) scale(0.85);
@@ -2290,43 +2337,21 @@ p {
   }
 }
 
-.fire-projectile {
+/* 投射物（火球、水彈、風刃）：從攻擊者飛向目標 */
+.atk-projectile {
   position: fixed;
   width: 0;
   height: 0;
   transform: translate(0, 0) rotate(var(--angle));
-  animation: fireFly 0.32s cubic-bezier(0.22, 0.65, 0.36, 1) forwards;
+  animation: atkFly 0.32s cubic-bezier(0.22, 0.65, 0.36, 1) forwards;
 }
-
-.fire-projectile.miss {
-  animation: fireFlyMiss 0.55s ease-out forwards;
+.atk-projectile.miss {
+  animation: atkFlyMiss 0.55s ease-out forwards;
 }
-
-.fire-orb {
-  position: absolute;
-  left: -16px;
-  top: -16px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #fff9d6 0%, #ffb300 35%, #e74c3c 72%, rgba(192, 57, 43, 0) 100%);
-  box-shadow:
-    0 0 18px #ff6f00,
-    0 0 34px rgba(231, 76, 60, 0.85);
+.atk-wind .atk-projectile {
+  animation-duration: 0.36s;
 }
-
-.fire-tail {
-  position: absolute;
-  left: -76px;
-  top: -10px;
-  width: 72px;
-  height: 20px;
-  border-radius: 50% 0 0 50%;
-  background: linear-gradient(90deg, rgba(255, 87, 34, 0) 0%, rgba(255, 138, 0, 0.65) 55%, rgba(255, 235, 130, 0.95) 100%);
-  filter: blur(2px);
-}
-
-@keyframes fireFly {
+@keyframes atkFly {
   0% {
     opacity: 0.4;
     transform: translate(0, 0) rotate(var(--angle)) scale(0.6);
@@ -2344,8 +2369,7 @@ p {
     transform: translate(var(--dx), var(--dy)) rotate(var(--angle)) scale(1.4);
   }
 }
-
-@keyframes fireFlyMiss {
+@keyframes atkFlyMiss {
   0% {
     opacity: 0.4;
     transform: translate(0, 0) rotate(var(--angle)) scale(0.6);
@@ -2360,32 +2384,115 @@ p {
   }
 }
 
-.fire-impact {
+/* 火球 */
+.fire-orb {
+  position: absolute;
+  left: -16px;
+  top: -16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fff9d6 0%, #ffb300 35%, #e74c3c 72%, rgba(192, 57, 43, 0) 100%);
+  box-shadow:
+    0 0 18px #ff6f00,
+    0 0 34px rgba(231, 76, 60, 0.85);
+}
+.fire-tail {
+  position: absolute;
+  left: -76px;
+  top: -10px;
+  width: 72px;
+  height: 20px;
+  border-radius: 50% 0 0 50%;
+  background: linear-gradient(90deg, rgba(255, 87, 34, 0) 0%, rgba(255, 138, 0, 0.65) 55%, rgba(255, 235, 130, 0.95) 100%);
+  filter: blur(2px);
+}
+
+/* 水彈 */
+.water-orb {
+  position: absolute;
+  left: -17px;
+  top: -15px;
+  width: 34px;
+  height: 30px;
+  border-radius: 55% 45% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 35% 30%, #ffffff 0%, #bfe6ff 25%, #3a8fd6 65%, rgba(13, 59, 102, 0.2) 100%);
+  box-shadow:
+    0 0 14px rgba(58, 143, 214, 0.9),
+    inset -4px -6px 10px rgba(13, 59, 102, 0.35);
+}
+.water-trail {
+  position: absolute;
+  left: -86px;
+  top: -8px;
+  width: 82px;
+  height: 16px;
+  background:
+    radial-gradient(circle at 15% 50%, rgba(191, 230, 255, 0.9) 0 3px, transparent 4px),
+    radial-gradient(circle at 40% 30%, rgba(191, 230, 255, 0.9) 0 2.5px, transparent 3.5px),
+    radial-gradient(circle at 62% 70%, rgba(191, 230, 255, 0.9) 0 3px, transparent 4px),
+    linear-gradient(90deg, transparent, rgba(58, 143, 214, 0.55));
+  border-radius: 50% 0 0 50%;
+}
+
+/* 風刃：三道新月形，錯開飛出並旋轉 */
+.wind-blade {
+  position: absolute;
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border-right: 5px solid #2e7d4f;
+  border-top: 2px solid transparent;
+  border-bottom: 2px solid transparent;
+  filter: drop-shadow(0 0 3px #fff) drop-shadow(0 0 8px #5fb37d);
+  animation: windSpin 0.3s linear infinite;
+}
+.wind-blade.b2 {
+  left: -34px;
+  top: -34px;
+  transform: scale(0.75);
+  opacity: 0.75;
+  animation-duration: 0.26s;
+}
+.wind-blade.b3 {
+  left: -6px;
+  top: -6px;
+  transform: scale(0.6);
+  opacity: 0.6;
+  animation-duration: 0.34s;
+}
+@keyframes windSpin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* 衝擊點 */
+.atk-impact {
   position: fixed;
   width: 0;
   height: 0;
 }
-
-.fire-ring {
+.atk-ring {
   position: absolute;
   left: -10px;
   top: -10px;
   width: 20px;
   height: 20px;
   border-radius: 50%;
-  border: 4px solid #ff7b00;
-  box-shadow: 0 0 16px rgba(255, 110, 0, 0.8);
+  border: 4px solid var(--c1);
+  box-shadow: 0 0 16px var(--c1);
   opacity: 0;
-  animation: fireRingExpand 0.55s ease-out 0.3s forwards;
+  animation: atkRingExpand 0.55s ease-out 0.3s forwards;
 }
-
-.fire-ring.second {
+.atk-ring.second {
   border-width: 2px;
-  border-color: #ffd54f;
-  animation: fireRingExpand 0.6s ease-out 0.38s forwards;
+  border-color: var(--c2);
+  animation: atkRingExpand 0.6s ease-out 0.38s forwards;
 }
-
-@keyframes fireRingExpand {
+@keyframes atkRingExpand {
   0% {
     opacity: 0.95;
     transform: scale(0.6);
@@ -2396,6 +2503,7 @@ p {
   }
 }
 
+/* 火：火焰竄起＋火星 */
 .fire-flame-svg {
   position: absolute;
   left: -58px;
@@ -2406,7 +2514,6 @@ p {
   filter: drop-shadow(0 0 14px rgba(255, 94, 0, 0.85));
   animation: fireFlameBurst 0.6s ease-out 0.3s forwards;
 }
-
 .fire-flame-svg .flame-outer {
   fill: #d9381e;
 }
@@ -2416,7 +2523,6 @@ p {
 .fire-flame-svg .flame-core {
   fill: #fff1a8;
 }
-
 @keyframes fireFlameBurst {
   0% {
     opacity: 0;
@@ -2435,7 +2541,6 @@ p {
     transform: scale(1.22) translateY(-28px);
   }
 }
-
 .fire-spark {
   position: absolute;
   left: -3px;
@@ -2444,10 +2549,9 @@ p {
   background: radial-gradient(circle, #fff8cc 0%, #ff9800 60%, #e53935 100%);
   box-shadow: 0 0 8px #ff8f00;
   opacity: 0;
-  animation: fireSparkFly 0.58s ease-out forwards;
+  animation: burstFly 0.58s ease-out forwards;
 }
-
-@keyframes fireSparkFly {
+@keyframes burstFly {
   0% {
     opacity: 1;
     transform: translate(0, 0) scale(1.1);
@@ -2458,8 +2562,289 @@ p {
   }
 }
 
-.fire-dmg-float,
-.fire-miss-float {
+/* 水：浪頭打上來＋水珠四濺落下 */
+.water-wave-svg {
+  position: absolute;
+  left: -74px;
+  top: -64px;
+  width: 148px;
+  height: 96px;
+  opacity: 0;
+  filter: drop-shadow(0 0 8px rgba(58, 143, 214, 0.7));
+  animation: waterWave 0.62s ease-out 0.28s forwards;
+}
+.water-wave-svg .wave-back {
+  fill: rgba(47, 127, 193, 0.55);
+}
+.water-wave-svg .wave-front {
+  fill: rgba(58, 143, 214, 0.85);
+}
+.water-wave-svg .wave-foam {
+  fill: none;
+  stroke: #eaf7ff;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+@keyframes waterWave {
+  0% {
+    opacity: 0;
+    transform: translateY(40px) scaleY(0.2);
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-4px) scaleY(1.1);
+  }
+  70% {
+    opacity: 0.9;
+    transform: translateY(0) scaleY(0.95) skewX(-6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(24px) scaleY(0.4);
+  }
+}
+.water-drop {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 35% 30%, #fff, #8fcaf5 50%, #2f7fc1);
+  opacity: 0;
+  animation: dropFly 0.65s cubic-bezier(0.3, 0.6, 0.6, 1) forwards;
+}
+@keyframes dropFly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1.2);
+  }
+  60% {
+    opacity: 1;
+    transform: translate(calc(var(--sx) * 0.9), calc(var(--sy) * 0.6 - 18px)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--sx), calc(var(--sy) * 0.6 + 30px)) scale(0.6);
+  }
+}
+
+/* 風：旋渦＋交叉斬痕＋葉片 */
+.wind-vortex {
+  position: absolute;
+  left: -36px;
+  top: -36px;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 4px solid transparent;
+  border-top-color: #2e7d4f;
+  border-right-color: rgba(46, 125, 79, 0.75);
+  filter: drop-shadow(0 0 3px #fff);
+  opacity: 0;
+  animation: vortex 0.62s ease-out 0.3s forwards;
+}
+.wind-vortex.v2 {
+  left: -52px;
+  top: -52px;
+  width: 104px;
+  height: 104px;
+  border-width: 2px;
+  animation-delay: 0.34s;
+}
+.wind-vortex.v3 {
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border-width: 4px;
+  animation-delay: 0.38s;
+}
+@keyframes vortex {
+  0% {
+    opacity: 0;
+    transform: rotate(0deg) scale(0.4);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(540deg) scale(1.5);
+  }
+}
+.wind-slash {
+  position: absolute;
+  left: -60px;
+  top: -2px;
+  width: 120px;
+  height: 5px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, transparent, #1f5135 25%, #2e7d4f 50%, #1f5135 75%, transparent);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.85),
+    0 0 10px #5fb37d;
+  opacity: 0;
+  transform: rotate(-35deg) scaleX(0);
+  animation: slash 0.38s ease-out 0.32s forwards;
+}
+.wind-slash.s2 {
+  transform: rotate(35deg) scaleX(0);
+  animation-name: slash2;
+  animation-delay: 0.42s;
+}
+@keyframes slash {
+  0% {
+    opacity: 1;
+    transform: rotate(-35deg) scaleX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(-35deg) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(-35deg) scaleX(1.1);
+  }
+}
+@keyframes slash2 {
+  0% {
+    opacity: 1;
+    transform: rotate(35deg) scaleX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: rotate(35deg) scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(35deg) scaleX(1.1);
+  }
+}
+.wind-leaf {
+  position: absolute;
+  left: -4px;
+  top: -2px;
+  border-radius: 0 100% 0 100%;
+  background: linear-gradient(135deg, #a5d6a7, #4d9a6a);
+  opacity: 0;
+  animation: leafFly 0.7s ease-out forwards;
+}
+@keyframes leafFly {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1.4);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--sx) * 1.3), calc(var(--sy) * 1.3)) rotate(420deg) scale(0.8);
+  }
+}
+
+/* 雷：閃光＋從天而降的閃電＋電花 */
+.thunder-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 40%, rgba(243, 232, 255, 0.85), rgba(142, 92, 217, 0.25) 60%, transparent);
+  opacity: 0;
+  animation: thunderFlash 0.5s ease-out 0.18s;
+}
+@keyframes thunderFlash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  30% {
+    opacity: 0.2;
+  }
+  45% {
+    opacity: 0.8;
+  }
+}
+.thunder-bolt {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.thunder-bolt polyline {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 2000;
+  stroke-dashoffset: 2000;
+  animation: boltStrike 0.55s ease-out 0.15s forwards;
+}
+.thunder-bolt .bolt-glow {
+  stroke: rgba(164, 108, 240, 0.75);
+  stroke-width: 12;
+  filter: blur(4px);
+}
+.thunder-bolt .bolt-core {
+  stroke: #fbf7ff;
+  stroke-width: 3.5;
+}
+.thunder-bolt.miss {
+  opacity: 0.6;
+}
+@keyframes boltStrike {
+  0% {
+    stroke-dashoffset: 2000;
+    opacity: 1;
+  }
+  25% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  45% {
+    opacity: 0.3;
+  }
+  60% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+.thunder-sparks {
+  position: absolute;
+  left: -60px;
+  top: -60px;
+  width: 120px;
+  height: 120px;
+  overflow: visible;
+  opacity: 0;
+  animation: sparkPop 0.5s steps(4, end) 0.3s forwards;
+}
+.thunder-sparks polyline {
+  fill: none;
+  stroke: #e9d9ff;
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px #a46cf0);
+}
+@keyframes sparkPop {
+  0% {
+    opacity: 1;
+    transform: scale(0.5) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1) rotate(12deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.3) rotate(-8deg);
+  }
+}
+
+/* 傷害數字 */
+.atk-dmg-float,
+.atk-miss-float {
   position: absolute;
   left: 0;
   top: -24px;
@@ -2470,39 +2855,33 @@ p {
     0 2px 6px rgba(43, 33, 24, 0.55),
     0 0 10px rgba(255, 250, 240, 0.9);
   opacity: 0;
-  animation: fireDmgFloat 0.68s ease-out 0.3s forwards;
+  animation: atkDmgFloat 0.68s ease-out 0.3s forwards;
 }
-
-.fire-dmg-float {
+.atk-dmg-float {
   font-size: 1.75rem;
-  color: #b71c1c;
+  color: var(--c3);
   display: flex;
   flex-direction: column;
   align-items: center;
   line-height: 1.1;
 }
-
-.fire-dmg-float.super {
+.atk-dmg-float.super {
   font-size: 2.05rem;
-  color: #d84315;
 }
-
-.fire-dmg-float .eff-tag {
+.atk-dmg-float .eff-tag {
   font-size: 0.8rem;
-  background: #fff3e0;
-  color: #bf360c;
-  border: 1px solid #ff8a65;
+  background: #fffaf0;
+  color: var(--c3);
+  border: 1px solid var(--c1);
   border-radius: 4px;
   padding: 0 0.35rem;
   margin-top: 2px;
 }
-
-.fire-miss-float {
+.atk-miss-float {
   font-size: 1.1rem;
   color: #6b5a48;
 }
-
-@keyframes fireDmgFloat {
+@keyframes atkDmgFloat {
   0% {
     opacity: 0;
     transform: translate(-50%, 10px) scale(0.75);
@@ -2585,6 +2964,64 @@ p {
   height: 100%;
   object-fit: cover;
 }
+
+/* 全幅插畫卡面：透明疊字、柔和陰影與雙線外框 */
+.bcard {
+  position: relative;
+  display: block;
+  padding: 0;
+  gap: 0;
+  overflow: visible;
+  isolation: isolate;
+  border: 2px solid var(--ink);
+  border-radius: calc(var(--w) * 0.07);
+  background: var(--ink);
+  box-shadow: 0 4px 12px rgba(28, 26, 23, 0.22);
+  font-size: calc(var(--w) * 0.068);
+}
+.bcard.size-sm {
+  font-size: calc(var(--w) * 0.15);
+}
+.bcard::before {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  inset: 4px;
+  border: 1px solid rgba(250, 246, 236, 0.9);
+  border-radius: calc(var(--w) * 0.07 - 4px);
+  box-shadow: inset 0 0 0 1px rgba(33, 28, 22, 0.35);
+  pointer-events: none;
+}
+.bcard::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(20, 16, 12, 0.08), transparent 25%, transparent 48%, rgba(20, 16, 12, 0.3));
+  pointer-events: none;
+}
+.bcard-art {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  flex: none;
+  min-height: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+  background: #d7c9ad;
+}
+.bcard.full .bcard-art {
+  aspect-ratio: auto;
+}
+.bcard-art .art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
 .support-art .glyph {
   font-size: 0.75rem;
   font-weight: 900;
@@ -2604,4 +3041,330 @@ p {
   border-radius: 50%;
   background: var(--seal);
   flex-shrink: 0;
+}
+
+.bcard-art .glyph {
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 8px rgba(250, 246, 236, 0.9);
+}
+.bcard-top {
+  position: absolute;
+  z-index: 3;
+  top: 5%;
+  left: 6%;
+  right: 6%;
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 8px rgba(250, 246, 236, 0.9);
+}
+.bcard-top .bcard-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 1.32em;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+.bcard-top .bcard-hp {
+  color: var(--fire);
+  font-size: 1.18em;
+  font-weight: 900;
+}
+.bcard-top .bcard-hp small {
+  color: var(--fire);
+}
+.bcard-top .seal {
+  flex: 0 0 auto;
+  border: 1px solid #fff5df;
+  border-radius: 50%;
+  transform: none;
+}
+.bcard-item {
+  position: absolute;
+  z-index: 3;
+  top: 14%;
+  bottom: auto;
+  left: 6%;
+  max-width: 88%;
+  padding: 0.08em 0.35em;
+  color: var(--ink);
+  background: none;
+  border: 1px solid rgba(33, 28, 22, 0.4);
+  border-radius: 999px;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 6px rgba(250, 246, 236, 0.9);
+}
+.hp-track {
+  position: absolute;
+  z-index: 3;
+  top: 13%;
+  left: 6%;
+  right: 6%;
+  height: 4px;
+  min-height: 3px;
+  border: 1px solid rgba(28, 26, 23, 0.8);
+  background: rgba(250, 246, 236, 0.8);
+}
+.hp-fill {
+  border-right: 1px solid rgba(28, 26, 23, 0.7);
+}
+.bcard-full-info {
+  position: absolute;
+  z-index: 2;
+  right: 5%;
+  bottom: 4.5%;
+  left: 5%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2em;
+  max-height: 75%;
+  overflow: hidden;
+  padding: 0;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 7px rgba(250, 246, 236, 0.92);
+}
+.bcard-sub {
+  padding-bottom: 0.16em;
+  color: #4b4033;
+  font-size: 0.76em;
+  font-style: italic;
+  font-weight: 700;
+  border-bottom: 1px solid rgba(33, 28, 22, 0.42);
+}
+.bcard-moves {
+  flex: none;
+  justify-content: flex-end;
+  gap: 0.08em;
+  margin: 0;
+  padding: 0;
+}
+.bcard-moves li {
+  min-height: 2.05em;
+  gap: 0.25em;
+  border-bottom: 1px solid rgba(33, 28, 22, 0.2);
+}
+.bm-cost {
+  width: 2em;
+}
+.bm-cost i {
+  flex: 0 0 auto;
+  background: radial-gradient(circle at 35% 35%, #4a4438, var(--ink));
+  border: 1px solid rgba(250, 246, 236, 0.8);
+}
+.bm-cost i.free {
+  background: transparent;
+  border: 1.5px solid var(--ink-soft);
+  outline: none;
+}
+.bm-name {
+  color: var(--ink);
+  font-size: 1em;
+  font-weight: 900;
+}
+.bm-name small {
+  overflow: hidden;
+  color: #4b4033;
+  font-size: 0.72em;
+  font-weight: 600;
+}
+.bm-name small .seal {
+  border: 1px solid #fff5df;
+}
+.bm-power {
+  color: var(--ink);
+  font-size: 1.5em;
+  font-weight: 800;
+}
+.bcard-stats {
+  color: var(--ink-2);
+  font-size: 0.94em;
+  font-weight: 800;
+}
+.bcard-stats b {
+  color: var(--ink);
+}
+.bcard-stats .up,
+.bcard-stats .down {
+  color: var(--good);
+}
+.bcard-stats .down {
+  color: var(--seal);
+}
+.bcard.full .bcard-stats {
+  padding-top: 0.12em;
+  border-top: 1px solid rgba(33, 28, 22, 0.25);
+}
+.bcard-field {
+  padding: 0.12em 0;
+  color: var(--ink-2);
+  background: none;
+  border-radius: 0;
+  font-size: 0.76em;
+  font-weight: 800;
+}
+.bcard-runtime-info {
+  position: absolute;
+  z-index: 2;
+  right: 6%;
+  bottom: 6%;
+  left: 6%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25em;
+  color: var(--ink-2);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 7px rgba(250, 246, 236, 0.92);
+}
+.bcard-runtime-info .bcard-stats {
+  border: 0;
+  padding: 0;
+}
+.bcard-runtime-info .pips {
+  gap: 0.25em;
+}
+.bcard-runtime-info .pips i {
+  border-color: var(--ink-2);
+  outline: none;
+}
+.bcard-status {
+  gap: 0.18em;
+}
+.chip {
+  border: 1px solid rgba(28, 26, 23, 0.85);
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+}
+.bcard-badge {
+  z-index: 6;
+  box-shadow: none;
+  border: 1px solid #fff5df;
+}
+.bcard.selected,
+.icard.selected {
+  outline: 3px solid var(--seal);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.bcard.targetable {
+  animation: card-target-outline 1s ease-in-out infinite;
+}
+@keyframes card-target-outline {
+  50% { outline: 4px solid var(--seal); outline-offset: 3px; }
+}
+.ko-stamp {
+  z-index: 6;
+  text-shadow: 0 0 2px var(--paper-light);
+}
+.float {
+  z-index: 6;
+  text-shadow: 0 0 3px var(--paper-light), 0 0 6px var(--paper-light);
+}
+
+/* 道具卡同樣使用滿版插畫與透明疊字 */
+.icard {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 63 / 88;
+  padding: 0;
+  overflow: visible;
+  isolation: isolate;
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: var(--ink);
+  box-shadow: 0 2px 8px rgba(28, 26, 23, 0.2);
+}
+.icard::before {
+  content: '';
+  position: absolute;
+  z-index: 5;
+  inset: 4px;
+  border: 1px solid rgba(250, 246, 236, 0.9);
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px rgba(33, 28, 22, 0.35);
+  pointer-events: none;
+}
+.icard::after {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(20, 16, 12, 0.08), transparent 30%, transparent 55%, rgba(20, 16, 12, 0.3));
+  pointer-events: none;
+}
+.icard-art {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  height: auto;
+  aspect-ratio: auto;
+  overflow: hidden;
+  border: 0;
+  border-radius: inherit;
+}
+.icard-art .art-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.icard-art .glyph {
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 8px rgba(250, 246, 236, 0.9);
+}
+.icard-top {
+  position: absolute;
+  z-index: 3;
+  top: 5%;
+  right: 6%;
+  left: 6%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.15em 0.5em;
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 8px rgba(250, 246, 236, 0.9);
+}
+.icard-name {
+  color: var(--ink);
+  font-size: clamp(1.05rem, 5vw, 1.4rem);
+  font-weight: 900;
+}
+.icard-tag {
+  position: static;
+  padding: 0;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-radius: 0;
+  font-size: 0.68rem;
+  font-weight: 700;
+  writing-mode: horizontal-tb;
+}
+.icard-info {
+  position: absolute;
+  z-index: 2;
+  right: 6%;
+  bottom: 6%;
+  left: 6%;
+  color: var(--ink);
+  text-shadow: 0 1px 2px rgba(250, 246, 236, 0.98), 0 0 7px rgba(250, 246, 236, 0.92);
+}
+.icard-desc {
+  color: var(--ink);
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.icard .bcard-badge {
+  z-index: 6;
 }

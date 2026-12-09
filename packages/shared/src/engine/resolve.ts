@@ -187,6 +187,7 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
       move: move.name,
       target: move.target === 'allEnemies' ? '對方全體' : targets.map(beastName).join('、'),
       element: move.element,
+      moveId: move.id,
       actorUid: actor.uid,
       targetUids: targets.map((t) => t.uid),
     });

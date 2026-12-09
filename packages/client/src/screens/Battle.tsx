@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   FIELD_MAP,
   RULES,
@@ -6,11 +6,13 @@ import {
   computeDamage,
   getBeast,
   getItem,
+  getMove,
   hitThreshold,
   koCount,
   moveCost,
   type Action,
   type BeastInstance,
+  type Element,
   type GameState,
   type LogEntry,
   type Move,
@@ -20,50 +22,101 @@ import {
 } from '@shanhai/shared';
 import { socket } from '../socket';
 import { BeastCard, CardArt, CardDetail, ElementSeal, ItemCard, TARGET_TEXT, describeEffects } from '../components/Card';
-import { FireAttackOverlay, type FireAttackAnim, type FireTargetAnim } from '../components/FireAttackOverlay';
+import { AttackOverlay, type AttackAnim, type AttackTargetAnim } from '../components/AttackOverlay';
 import { useHpFloats, type Float } from '../hooks/useHpFloats';
 import { FieldReveal, fieldBackdrop } from '../components/FieldReveal';
 import { TEAM_NAME } from './Lobby';
 
-interface ParsedFireAttack {
-  moveName: string;
-  actorUid: string;
-  targets: { uid: string; hit: boolean; damage?: number; eff?: 'super' | 'weak' | 'normal' }[];
+interface ParsedTarget {
+  uid: string;
+  hit: boolean;
+  damage?: number;
+  eff?: 'super' | 'weak' | 'normal';
+  /** 這一擊之後的體力（用來逐步更新畫面） */
+  hpLeft?: number;
 }
 
-/** 從戰鬥紀錄中擷取火屬性攻擊事件 */
-function extractFireAttacks(log: LogEntry[]): ParsedFireAttack[] {
-  const result: ParsedFireAttack[] = [];
+interface ParsedAttack {
+  element: Element;
+  moveName: string;
+  actorUid: string;
+  /** 這次出手所在的速度組 */
+  spd: number;
+  targets: ParsedTarget[];
+}
+
+/** 紀錄屬於第幾輪（紀錄第一筆是 { t: 'round' }） */
+function logRound(log: LogEntry[] | undefined): number | null {
+  const head = log?.find((e) => e.t === 'round');
+  return head && head.t === 'round' ? head.round : null;
+}
+
+/** 是不是攻擊招式（有威力）。舊紀錄沒有 moveId 時一律視為攻擊 */
+function isAttackMove(moveId: string | undefined): boolean {
+  if (!moveId) return true;
+  try {
+    return getMove(moveId).power > 0;
+  } catch {
+    return false;
+  }
+}
+
+/** 從戰鬥紀錄中擷取各屬性的攻擊事件（輔助、治療招式不播攻擊動畫），依結算順序排列 */
+function extractAttacks(log: LogEntry[]): ParsedAttack[] {
+  const result: ParsedAttack[] = [];
   const usedDamageIdx = new Set<number>();
+  let spd = 0;
 
   for (let i = 0; i < log.length; i++) {
     const entry = log[i];
-    if (entry.t !== 'use' || entry.element !== 'fire' || !entry.actorUid || !entry.targetUids?.length) {
-      continue;
-    }
+    if (entry.t === 'speedGroup') spd = entry.spd;
+    if (entry.t !== 'use' || !entry.element || !entry.actorUid || !entry.targetUids?.length) continue;
+    if (!isAttackMove(entry.moveId)) continue;
+    const element = entry.element;
     const next = log[i + 1];
     const hit = next?.t === 'roll' ? next.hit : true;
 
-    const targets = entry.targetUids.map((uid) => {
+    const targets = entry.targetUids.map((uid): ParsedTarget => {
       if (!hit) return { uid, hit: false };
       for (let j = i + 1; j < log.length; j++) {
         const d = log[j];
         if (d.t === 'speedGroup' || d.t === 'round') break;
-        if (d.t === 'damage' && !usedDamageIdx.has(j) && d.targetUid === uid && d.element === 'fire') {
+        if (d.t === 'damage' && !usedDamageIdx.has(j) && d.targetUid === uid && d.element === element) {
           usedDamageIdx.add(j);
-          return { uid, hit: true, damage: d.amount, eff: d.eff };
+          return { uid, hit: true, damage: d.amount, eff: d.eff, hpLeft: d.hpLeft };
         }
       }
       return { uid, hit: true };
     });
 
-    result.push({
-      moveName: entry.move,
-      actorUid: entry.actorUid,
-      targets,
-    });
+    result.push({ element, moveName: entry.move, actorUid: entry.actorUid, spd, targets });
   }
   return result;
+}
+
+/** 依速度分組：快的先打，同速的同時打（企劃書 8.2） */
+function groupBySpeed(attacks: ParsedAttack[]): ParsedAttack[][] {
+  const groups: ParsedAttack[][] = [];
+  for (const a of attacks) {
+    const last = groups[groups.length - 1];
+    if (last && last[0].spd === a.spd) last.push(a);
+    else groups.push([a]);
+  }
+  return groups;
+}
+
+type HpOverride = Record<string, { hp: number; fainted: boolean }>;
+
+/** 播放中的畫面：體力與倒下狀態先停在攻擊前，打到才更新 */
+function withOverride(game: GameState, ov: HpOverride | null): GameState {
+  if (!ov) return game;
+  return {
+    ...game,
+    players: game.players.map((p) => ({
+      ...p,
+      beasts: p.beasts.map((b) => (ov[b.uid] ? { ...b, hp: ov[b.uid].hp, fainted: ov[b.uid].fainted } : b)),
+    })),
+  };
 }
 
 function useCountdown(deadline: number | null) {
@@ -85,6 +138,10 @@ type InspectItem = {
   status: 'active' | 'bench' | 'fainted';
 };
 
+/** 每個速度組的長度；命中後多久扣血 */
+const STEP_MS = 1000;
+const IMPACT_MS = 320;
+
 export default function Battle({ view, onError }: { view: RoomView; onError: (m: string) => void }) {
   const game = view.game!;
   const me = game.players.find((p) => p.id === view.you)!;
@@ -92,79 +149,134 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const allies = game.players.filter((p) => p.team === me.team);
   const foes = game.players.filter((p) => p.team !== me.team);
   const secs = useCountdown(view.deadline);
-  const floats = useHpFloats(game);
   const need = RULES.koToWin[view.mode];
 
   const [pendingMove, setPendingMove] = useState<Move | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [detail, setDetail] = useState<BeastInstance | null>(null);
   const [inspectItem, setInspectItem] = useState<InspectItem | null>(null);
-  const [fireAnim, setFireAnim] = useState<FireAttackAnim | null>(null);
-  const [castingUid, setCastingUid] = useState<string | null>(null);
-  const [hitUids, setHitUids] = useState<Set<string>>(new Set());
-  const lastLogRef = useRef<LogEntry[] | null>(null);
+  const [atkAnims, setAtkAnims] = useState<AttackAnim[]>([]);
+  /** 卡片狀態：出手中、被打中、閃過 */
+  const [cardFx, setCardFx] = useState<Record<string, string>>({});
+  const [hpOverride, setHpOverride] = useState<HpOverride | null>(null);
+  // 已播放過動畫的回合。伺服器每次更新房間都會附上同一份 lastLog，
+  // 所以只在「新的一輪」出現時播放一次；進入畫面時已存在的紀錄（重新整理、新開局）不播放。
+  const playedRoundRef = useRef<number | null>(logRound(view.lastLog));
+  const prevGameRef = useRef<GameState>(game);
   const animTimersRef = useRef<number[]>([]);
+
+  // 畫面上顯示的對戰狀態（播放中會暫時停在攻擊前的體力）
+  const shown = withOverride(game, hpOverride);
+  const floats = useHpFloats(shown);
 
   const clearAnimTimers = () => {
     for (const t of animTimersRef.current) window.clearTimeout(t);
     animTimersRef.current = [];
   };
+  const later = (ms: number, fn: () => void) => animTimersRef.current.push(window.setTimeout(fn, ms));
 
-  const playFireSequence = (attacks: ParsedFireAttack[]) => {
+  /**
+   * 依速度組逐組播放。每組：攻擊者發動 → 投射物飛出 → 命中時目標扣血／閃避。
+   * finalGame 給定時，播完才把體力與倒下狀態換成最終結果。
+   */
+  const playAttackSequence = (groups: ParsedAttack[][], start: HpOverride | null, finalGame: GameState | null) => {
     clearAnimTimers();
-    if (attacks.length === 0) return;
+    if (groups.length === 0) return;
+    let ov = start;
+    setHpOverride(ov);
 
-    const STEP_MS = 1000;
-    const ACTIVE_MS = 1000;
+    groups.forEach((group, gi) => {
+      later(gi * STEP_MS, () => {
+        const anims: AttackAnim[] = [];
+        const fx: Record<string, string> = {};
+        group.forEach((atk, ai) => {
+          const fromEl = document.querySelector(`[data-beast-uid="${atk.actorUid}"]`);
+          if (!fromEl) return;
+          const targets: AttackTargetAnim[] = [];
+          for (const t of atk.targets) {
+            const el = document.querySelector(`[data-beast-uid="${t.uid}"]`);
+            if (el) targets.push({ ...t, rect: el.getBoundingClientRect() });
+          }
+          if (targets.length === 0) return;
+          fx[atk.actorUid] = `anim-cast anim-${atk.element}`;
+          for (const t of targets) {
+            if (fx[t.uid]?.startsWith('anim-cast')) continue;
+            fx[t.uid] = t.hit ? `anim-hit anim-${atk.element}` : 'anim-dodge';
+          }
+          anims.push({
+            id: Date.now() * 10 + gi * 4 + ai,
+            element: atk.element,
+            moveName: atk.moveName,
+            fromRect: fromEl.getBoundingClientRect(),
+            targets,
+          });
+        });
+        setAtkAnims(anims);
+        setCardFx(fx);
+      });
 
-    attacks.forEach((atk, idx) => {
-      const startTimer = window.setTimeout(() => {
-        const fromEl = document.querySelector(`[data-beast-uid="${atk.actorUid}"]`);
-        if (!fromEl) return;
-        const fromRect = fromEl.getBoundingClientRect();
-        const targets: FireTargetAnim[] = [];
-        for (const t of atk.targets) {
-          const el = document.querySelector(`[data-beast-uid="${t.uid}"]`);
-          if (el) targets.push({ ...t, rect: el.getBoundingClientRect() });
-        }
-        if (targets.length === 0) return;
+      // 命中的瞬間才扣血（同組同時扣）
+      if (ov) {
+        later(gi * STEP_MS + IMPACT_MS, () => {
+          const next: HpOverride = { ...ov };
+          for (const atk of group) {
+            for (const t of atk.targets) {
+              if (!t.hit || t.hpLeft === undefined || !next[t.uid]) continue;
+              const finalBeast = finalGame?.players.flatMap((p) => p.beasts).find((b) => b.uid === t.uid);
+              next[t.uid] = { hp: t.hpLeft, fainted: t.hpLeft <= 0 && !!finalBeast?.fainted };
+            }
+          }
+          ov = next;
+          setHpOverride(next);
+        });
+      }
+    });
 
-        setCastingUid(atk.actorUid);
-        setHitUids(new Set(targets.filter((t) => t.hit).map((t) => t.uid)));
-        setFireAnim({ id: Date.now() + idx, moveName: atk.moveName, fromRect, targets });
-
-        const endTimer = window.setTimeout(() => {
-          setFireAnim(null);
-          setCastingUid(null);
-          setHitUids(new Set());
-        }, ACTIVE_MS);
-        animTimersRef.current.push(endTimer);
-      }, idx * STEP_MS);
-      animTimersRef.current.push(startTimer);
+    // 全部播完：清掉特效，換成最終狀態（回合結束的場地、侵蝕等效果在這時顯示）
+    later(groups.length * STEP_MS, () => {
+      setAtkAnims([]);
+      setCardFx({});
+      setHpOverride(null);
     });
   };
 
-  useEffect(() => {
+  // 用 layout effect：在畫面更新前先把體力停在攻擊前，避免最終體力閃一下
+  useLayoutEffect(() => {
+    const before = prevGameRef.current;
+    prevGameRef.current = game;
     const log = view.lastLog ?? [];
-    if (lastLogRef.current === log) return;
-    lastLogRef.current = log;
-    const attacks = extractFireAttacks(log);
-    if (attacks.length > 0) {
-      const raf = window.requestAnimationFrame(() => playFireSequence(attacks));
-      return () => window.cancelAnimationFrame(raf);
+    const round = logRound(log);
+    if (round === null || (playedRoundRef.current !== null && round <= playedRoundRef.current)) return;
+    playedRoundRef.current = round;
+    const attacks = extractAttacks(log);
+    if (attacks.length === 0) return;
+
+    const start: HpOverride = {};
+    const beforeBeasts = new Map(before.players.flatMap((p) => p.beasts).map((b) => [b.uid, b]));
+    for (const atk of attacks) {
+      for (const t of atk.targets) {
+        const b = beforeBeasts.get(t.uid);
+        if (b) start[t.uid] = { hp: b.hp, fainted: b.fainted };
+      }
     }
+    setHpOverride(start);
+    const raf = window.requestAnimationFrame(() => playAttackSequence(groupBySpeed(attacks), start, game));
+    return () => window.cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view.lastLog]);
 
   useEffect(() => clearAnimTimers, []);
-  // 每輪結算後播放一次「交鋒」動畫
+  // 沒有攻擊動畫的回合（例如只換位）才播放雙方「交鋒」衝撞
   const [clash, setClash] = useState(false);
   const [lastRound, setLastRound] = useState(game.round);
   useEffect(() => {
     if (game.round === lastRound) return;
     setLastRound(game.round);
+    if (extractAttacks(view.lastLog ?? []).length > 0) return;
     setClash(true);
     const t = setTimeout(() => setClash(false), 650);
     return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [game.round, lastRound]);
   useEffect(() => {
     setPendingMove(null);
@@ -222,9 +334,11 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   return (
     <div className="battle" style={fieldBackdrop(game)}>
       <FieldReveal game={game} delay={clash ? 650 : 250} />
-      {fireAnim && <FireAttackOverlay anim={fireAnim} />}
+      {atkAnims.map((a) => (
+        <AttackOverlay key={a.id} anim={a} />
+      ))}
       <div className="hud">
-        <KoMeter label={teamLabel(foes[0].team)} count={koCount(game, foes[0].team)} need={need} foe />
+        <KoMeter label={teamLabel(foes[0].team)} count={koCount(shown, foes[0].team)} need={need} foe />
         <div className="round-badge" key={game.round}>
           <span>第 {game.round} 輪</span>
           {secs !== null && view.phase !== 'ended' && <b className={secs <= 15 ? 'urgent' : ''}>{secs}</b>}
@@ -233,30 +347,42 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
               className="btn small"
               onClick={() => {
                 const foeBeast = aliveActive(aliveFoes[0])!;
-                playFireSequence([
-                  {
-                    moveName: '焚天烈焰',
-                    actorUid: myBeast.uid,
-                    targets: [{ uid: foeBeast.uid, hit: true, damage: 12, eff: 'super' }],
-                  },
-                ]);
+                const demo: [Element, string, 'super' | 'weak' | 'normal'][] = [
+                  ['fire', '焚天烈焰', 'super'],
+                  ['water', '洪水', 'normal'],
+                  ['wind', '長風', 'weak'],
+                  ['thunder', '霹靂', 'super'],
+                ];
+                // 每種屬性一組；最後一招示範「未命中」
+                playAttackSequence(
+                  demo.map(([element, moveName, eff], i) => [
+                    {
+                      element,
+                      moveName,
+                      actorUid: myBeast.uid,
+                      spd: 10 - i,
+                      targets: [{ uid: foeBeast.uid, hit: i < 3, damage: 6 + i * 3, eff }],
+                    },
+                  ]),
+                  null,
+                  null,
+                );
               }}
             >
-              🔥 預覽火攻
+              ✨ 預覽攻擊動畫
             </button>
           )}
         </div>
-        <KoMeter label={teamLabel(me.team)} count={koCount(game, me.team)} need={need} />
+        <KoMeter label={teamLabel(me.team)} count={koCount(shown, me.team)} need={need} />
       </div>
 
       <Side
-        players={foes}
+        players={shown.players.filter((p) => p.team !== me.team)}
         view={view}
-        game={game}
+        game={shown}
         floats={floats}
         targeting={targeting}
-        castingUid={castingUid}
-        hitUids={hitUids}
+        cardFx={cardFx}
         onActive={tapActive}
         onBench={tapBench}
         onInspectItem={setInspectItem}
@@ -267,13 +393,12 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
       <FieldStrip game={game} />
 
       <Side
-        players={allies}
+        players={shown.players.filter((p) => p.team === me.team)}
         view={view}
-        game={game}
+        game={shown}
         floats={floats}
         targeting={targeting}
-        castingUid={castingUid}
-        hitUids={hitUids}
+        cardFx={cardFx}
         onActive={tapActive}
         onBench={tapBench}
         onInspectItem={setInspectItem}
@@ -485,8 +610,7 @@ function Side({
   game,
   floats,
   targeting,
-  castingUid,
-  hitUids,
+  cardFx,
   onActive,
   onBench,
   onInspectItem,
@@ -499,8 +623,7 @@ function Side({
   game: GameState;
   floats: Record<string, Float[]>;
   targeting: (p: PlayerState) => boolean;
-  castingUid: string | null;
-  hitUids: Set<string>;
+  cardFx: Record<string, string>;
   onActive: (p: PlayerState, b: BeastInstance) => void;
   onBench: (p: PlayerState, idx: number) => void;
   onInspectItem: (info: InspectItem) => void;
@@ -554,7 +677,7 @@ function Side({
                       targetable={targeting(p) && !b.fainted}
                       floats={floats[b.uid]}
                       anim={
-                        b.uid === castingUid ? 'anim-fire-cast' : hitUids.has(b.uid) ? 'anim-fire-hit' : undefined
+                        cardFx[b.uid]
                       }
                       onClick={() => onActive(p, b)}
                     />

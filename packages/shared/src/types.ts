@@ -177,6 +177,8 @@ export type LogEntry =
       move: string;
       target?: string;
       element?: Element;
+      /** 招式 id（前端用來判斷是不是攻擊招式） */
+      moveId?: string;
       actorUid?: string;
       targetUids?: string[];
     }
