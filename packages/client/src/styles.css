@@ -701,11 +701,27 @@ p {
   background: var(--paper-light);
 }
 .big-code {
+  display: inline-block;
+  background: transparent;
+  border: none;
+  padding: 0.1rem 0.4rem 0.1rem calc(0.4rem + 0.3em);
+  border-radius: 8px;
+  cursor: pointer;
   font-family: var(--brush);
   font-size: 3.2rem;
   letter-spacing: 0.3em;
   color: var(--seal);
-  margin: 0.2rem 0 0.5rem;
+  margin: 0.2rem 0 0.15rem;
+  transition: transform 0.08s, background-color 0.15s;
+}
+.big-code:hover {
+  background: color-mix(in srgb, var(--seal) 8%, transparent);
+}
+.big-code:active {
+  transform: scale(0.97);
+}
+.code-hint {
+  margin-bottom: 0.55rem;
 }
 .teams {
   display: grid;
