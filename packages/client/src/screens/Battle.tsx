@@ -611,7 +611,7 @@ function SupportBeastsBar({
             key={e.uid}
             type="button"
             className={`support-chip ${e.status}`}
-            title={`${e.item.name}（${e.beastName}）：${e.item.desc}`}
+            aria-label={`${e.item.name}，搭配 ${e.beastName}`}
             onClick={() =>
               onInspect({
                 itemId: e.item.id,
@@ -624,11 +624,10 @@ function SupportBeastsBar({
             <span className="support-art">
               <CardArt kind="items" id={e.item.id} glyph={e.item.name[0]} />
             </span>
-            <span className="support-text">
+            <span className="support-tooltip" role="tooltip">
               <b>{e.item.name}</b>
-              <small>{e.beastName}</small>
+              <small>搭配：{e.beastName}</small>
             </span>
-            {e.status === 'active' && <span className="support-live" title="出戰生效中" />}
           </button>
         ))}
       </div>
