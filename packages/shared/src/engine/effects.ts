@@ -1,6 +1,6 @@
-import { getBeast } from '../data';
+import { getBeast, getItem } from '../data';
 import { RULES } from '../rules.config';
-import type { BeastInstance, FieldInstance, GameState, LogEntry, StatusId, TeamId } from '../types';
+import type { BeastInstance, FieldInstance, GameState, LogEntry, MoveEffect, PlayerState, StatusId, TeamId } from '../types';
 import { activeBeast, beastName, isImmune, itemEffects, statOf } from './stats';
 
 export function applyStatus(
@@ -16,7 +16,12 @@ export function applyStatus(
   }
   const cap = (v: number, c: number | null) => (c === null ? v : Math.min(v, c));
   const existing = b.statuses.find((s) => s.id === status);
-  if (existing) {
+  if (existing && status === 'shield') {
+    // 重複護盾只保留較強數值與較長時間，避免攻守兼備的招式無限疊盾。
+    existing.value = Math.max(existing.value, value);
+    existing.turns = Math.max(existing.turns, turns);
+    existing.fresh = true;
+  } else if (existing) {
     existing.value = cap(existing.value + value, RULES.statusValueCap);
     existing.turns = cap(existing.turns + turns, RULES.statusTurnsCap);
     existing.fresh = true;
@@ -41,6 +46,35 @@ export function gainResource(b: BeastInstance, amount: number, log?: LogEntry[])
   const before = b.resource;
   b.resource = Math.max(0, Math.min(RULES.maxResource, b.resource + amount));
   if (log && b.resource !== before) log.push({ t: 'resource', target: beastName(b), amount: b.resource - before });
+}
+
+const NEGATIVE = new Set<StatusId>(['atkDown', 'defDown', 'spdDown', 'burn', 'stun']);
+
+export function applyEffect(player: PlayerState, b: BeastInstance, effect: MoveEffect, log: LogEntry[]) {
+  if (b.hp <= 0) return;
+  switch (effect.type) {
+    case 'status': return applyStatus(b, effect.status, effect.value, effect.turns, log);
+    case 'heal': return heal(b, effect.amount, log);
+    case 'resource': return gainResource(b, effect.amount, log);
+    case 'stones':
+      player.stones = Math.min(RULES.maxStones, player.stones + effect.amount);
+      log.push({ t: 'info', text: `${player.name} 累積木石 ${player.stones} 枚` });
+      return;
+    case 'cleanse':
+      b.statuses = b.statuses.filter((s) => !NEGATIVE.has(s.id));
+      log.push({ t: 'info', text: `${beastName(b)} 清除負面狀態` });
+      return;
+  }
+}
+
+/** 僅變更自己的狀態，選招預覽可用玩家副本呼叫。 */
+export function prepareAssist(player: PlayerState, log: LogEntry[]): void {
+  const b = activeBeast(player);
+  if (!b?.itemId || b.assistUsed || b.fainted) return;
+  const item = getItem(b.itemId);
+  b.assistUsed = true;
+  log.push({ t: 'info', text: `${player.name} 發動${item.name}助戰` });
+  for (const e of item.assist.effects) if (e.to === 'self') applyEffect(player, b, e, log);
 }
 
 /**

@@ -1502,7 +1502,7 @@ p {
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: safe center;
   }
   .battle .move-grid {
     grid-template-columns: 1fr;
@@ -1812,9 +1812,6 @@ p {
   }
   .battle .move {
     padding: 0.4rem 0.5rem;
-  }
-  .battle .move-eff {
-    display: none;
   }
   .battle .field-tag span {
     display: none;
@@ -3265,4 +3262,109 @@ p {
 }
 .icard .bcard-badge {
   z-index: 6;
+}
+
+.strategy-picks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+.strategy-picks button,
+.assist-toggle {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.6rem 0.8rem;
+  text-align: left;
+  cursor: pointer;
+  border: 1px solid var(--ink-soft);
+  border-radius: 10px;
+  background: var(--paper-light);
+}
+.strategy-picks button[aria-pressed="true"],
+.assist-toggle[aria-pressed="true"] {
+  border-color: var(--seal);
+  box-shadow: inset 0 0 0 1px var(--seal);
+  background: #fff1de;
+}
+.strategy-picks b,
+.strategy-note b,
+.assist-toggle b,
+.move-preview b {
+  color: var(--seal-dark);
+}
+.strategy-picks span,
+.strategy-note {
+  font-size: 0.85rem;
+}
+.strategy-picks small,
+.assist-toggle small {
+  font-size: 0.78rem;
+  color: var(--ink-2);
+}
+.strategy-note {
+  border-left: 3px solid var(--seal);
+  background: var(--wash);
+  padding: 0.5rem;
+}
+.icard-info {
+  background: rgba(250, 246, 236, 0.9);
+  padding: 0.3rem;
+  border-radius: 4px;
+}
+.assist-desc {
+  color: var(--seal-dark);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+.matchup,
+.round-notes {
+  font-size: 0.8rem;
+  padding: 0.25rem;
+  background: var(--paper-light);
+}
+.round-notes summary {
+  cursor: pointer;
+  color: var(--water);
+}
+.matchup {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.1rem 0.5rem;
+}
+.assist-toggle {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin: 0.35rem 0 0.55rem;
+  width: 100%;
+  font-size: 0.85rem;
+}
+.assist-toggle small {
+  grid-column: 1 / -1;
+}
+.assist-toggle:disabled {
+  cursor: default;
+  opacity: 0.65;
+  padding-block: 0.25rem;
+}
+.battle .sheet > * {
+  flex-shrink: 0;
+}
+@media (max-width: 899px) {
+  .battle .sheet {
+    /* 招式說明和助戰會改變面板高度，讓它跟隨版面，避免蓋住換位目標。 */
+    position: relative;
+    bottom: auto;
+    background: var(--paper);
+  }
+  .battle .move-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .battle .move-preview {
+    overflow-wrap: anywhere;
+  }
+  .strategy-picks button,
+  .assist-toggle {
+    padding: 0.4rem 0.5rem;
+  }
 }

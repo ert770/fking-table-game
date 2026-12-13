@@ -5,6 +5,8 @@ export type Element = 'fire' | 'water' | 'wind' | 'thunder';
 
 /** 可被狀態或道具修正的數值 */
 export type StatKey = 'atk' | 'def' | 'spd';
+export type Strategy = 'storm' | 'blight' | 'stone' | 'peace';
+export type Combo = 'conduct' | 'devour' | 'bury' | 'release';
 
 /** 狀態與增益種類 */
 export type StatusId =
@@ -21,6 +23,8 @@ export type StatusId =
 
 /** 招式命中後的附帶效果 */
 export type MoveEffect =
+  | { type: 'cleanse'; to: 'target' | 'self' }
+  | { type: 'stones'; amount: number; to: 'self' }
   | { type: 'status'; status: StatusId; value: number; turns: number; to: 'target' | 'self' }
   | { type: 'heal'; amount: number; to: 'target' | 'self' }
   | { type: 'resource'; amount: number; to: 'target' | 'self' };
@@ -40,12 +44,13 @@ export interface Move {
   element: Element;
   /** 威力；0 代表不造成傷害（輔助招式） */
   power: number;
-  /** 命中門檻：六面骰擲出 ≥ 此值即命中（1 = 必中） */
+  /** 基礎命中門檻，通過後仍可能被高速目標閃避 */
   accuracy: number;
   /** 資源費用（選招時先支付） */
   cost: number;
   target: MoveTarget;
   effects?: MoveEffect[];
+  combo?: Combo;
   desc?: string;
 }
 
@@ -68,6 +73,7 @@ export interface FieldEffect {
 
 export interface BeastCard {
   id: string;
+  strategy: Strategy;
   name: string;
   /** 原典出處，如《西山經》 */
   source: string;
@@ -101,6 +107,8 @@ export interface ItemCard {
   source: string;
   desc: string;
   effects: ItemEffect[];
+  /** 自身效果在排序前生效，對敵效果隨招式命中。 */
+  assist: { effects: MoveEffect[]; accurate?: boolean };
   lore?: string;
 }
 
@@ -122,6 +130,7 @@ export interface BeastInstance {
   uid: string;
   cardId: string;
   itemId: string | null;
+  assistUsed: boolean;
   hp: number;
   maxHp: number;
   resource: number;
@@ -130,6 +139,7 @@ export interface BeastInstance {
 }
 
 export interface PlayerState {
+  stones: number;
   id: string;
   name: string;
   team: TeamId;
@@ -158,7 +168,7 @@ export interface GameState {
 }
 
 export type Action =
-  | { type: 'move'; moveId: string; targetPlayerId?: string }
+  | { type: 'move'; moveId: string; targetPlayerId?: string; assist?: boolean }
   | { type: 'switch'; toIdx: number };
 
 // ───────────────────────── 戰鬥紀錄 ─────────────────────────
@@ -183,7 +193,7 @@ export type LogEntry =
       targetUids?: string[];
     }
   | { t: 'cancel'; player: string; beast: string; reason: 'fainted' | 'stunned' | 'noTarget' }
-  | { t: 'roll'; beast: string; roll: number; need: number; hit: boolean }
+  | { t: 'roll'; beast: string; targetUid: string; roll: number; need: number; hit: boolean; dodgePct: number; dodged: boolean }
   | {
       t: 'damage';
       target: string;

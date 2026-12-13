@@ -1,4 +1,5 @@
 import { FIELD_MAP, getBeast, getItem } from '../data';
+import { RULES } from '../rules.config';
 import type {
   BeastInstance,
   Element,
@@ -76,7 +77,7 @@ export function itemEffects(b: BeastInstance): ItemEffect[] {
   return b.itemId ? getItem(b.itemId).effects : [];
 }
 
-function statusValue(b: BeastInstance, id: StatusId): number {
+export function statusValue(b: BeastInstance, id: StatusId): number {
   return b.statuses.filter((s) => s.id === id).reduce((sum, s) => sum + s.value, 0);
 }
 
@@ -124,6 +125,37 @@ export function isImmune(b: BeastInstance, status: StatusId): boolean {
   return itemEffects(b).some((e) => e.type === 'immune' && e.statuses.includes(status));
 }
 
+export function comboBonus(state: GameState, actor: BeastInstance, target: BeastInstance, move: Move): number {
+  switch (move.combo) {
+    case 'conduct': return statusValue(target, 'spdDown') ? 3 : 0;
+    case 'devour': return statusValue(target, 'burn') ? 4 : 0;
+    case 'bury': return ownerOf(state, actor.uid).stones * 3;
+    case 'release': return statusValue(actor, 'shield') ? 4 : 0;
+    default: return 0;
+  }
+}
+
+export function speedDodgePct(gap: number): number {
+  return Math.min(RULES.maxDodge, Math.max(0, gap) * RULES.dodgePerSpeed);
+}
+
+/** 速度差只影響對敵招式。預覽與結算均按當下的目標和速度計算。 */
+export function hitOdds(state: GameState, actor: BeastInstance, target: BeastInstance, move: Move, accurate = false) {
+  const hostile = move.target === 'enemy' || move.target === 'allEnemies';
+  const sure = accurate || (move.combo === 'conduct' && statusValue(target, 'spdDown') > 0);
+  const need = sure ? 1 : hitThreshold(state, actor, move);
+  const gap = statOf(state, target, 'spd') - statOf(state, actor, 'spd');
+  const dodgePct = hostile && !sure ? speedDodgePct(gap) : 0;
+  return { need, dodgePct, hitPct: Math.round(((7 - need) / 6) * (100 - dodgePct)) };
+}
+
+export function canAssist(move: Move, b: BeastInstance): boolean {
+  if (!b.itemId || b.assistUsed) return false;
+  const { assist } = getItem(b.itemId);
+  return move.target === 'enemy' || move.target === 'allEnemies' ||
+    (!assist.accurate && assist.effects.every((effect) => effect.to === 'self'));
+}
+
 // ── 傷害 ──
 
 export interface DamageResult {
@@ -151,10 +183,11 @@ export function computeDamage(
   if (eff === 'super') dmg = base * 2;
   else if (eff === 'weak') dmg = Math.ceil(base / 2);
 
-  let reduction = statusValue(target, 'shield');
+  const bonus = comboBonus(state, attacker, target, move);
+  let reduction = move.combo === 'release' && bonus ? 0 : statusValue(target, 'shield');
   for (const e of itemEffects(target)) {
     if (e.type === 'damageReduction') reduction += e.amount;
     if (e.type === 'elementResist' && e.element === move.element) reduction += e.amount;
   }
-  return { base, eff, amount: base === 0 ? 0 : Math.max(0, dmg - reduction) };
+  return { base, eff, amount: Math.max(0, dmg + bonus - reduction) };
 }

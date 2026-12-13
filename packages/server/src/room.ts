@@ -1,5 +1,5 @@
 import {
-  BEASTS,
+  dealBeastHands,
   ITEMS,
   RULES,
   applyReplacements,
@@ -163,7 +163,7 @@ export class Room {
     for (const t of [0, 1] as TeamId[]) {
       if (this.seats.filter((s) => s.team === t).length !== this.capacity / 2) return fail('兩隊人數需相同');
     }
-    const beastHands = dealCandidates(this.seats.length, BEASTS.map((b) => b.id), this.rng);
+    const beastHands = dealBeastHands(this.seats.length, this.rng);
     const itemHands = dealCandidates(this.seats.length, ITEMS.map((i) => i.id), this.rng);
     this.seats.forEach((s, i) => this.candidates.set(s.id, { beasts: beastHands[i], items: itemHands[i] }));
     this.picks.clear();

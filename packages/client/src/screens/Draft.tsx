@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { RULES, getBeast, getItem, type RoomView } from '@shanhai/shared';
+import { RULES, STRATEGIES, getBeast, getItem, type RoomView, type Strategy } from '@shanhai/shared';
 import { socket } from '../socket';
-import { BeastCard, CardDetail, ItemCard } from '../components/Card';
+import { BeastCard, CardDetail, ItemCard, moveText } from '../components/Card';
 import { WaitingFor } from './Lead';
 
 export default function Draft({ view, onError }: { view: RoomView; onError: (m: string) => void }) {
@@ -33,12 +33,27 @@ export default function Draft({ view, onError }: { view: RoomView; onError: (m: 
     });
 
   if (step === 'beasts') {
+    const hand = view.draft.beasts;
+    const groups = (Object.keys(STRATEGIES) as Strategy[]).map((key) => ({
+      ...STRATEGIES[key],
+      cards: hand.filter((id) => getBeast(id).strategy === key),
+    })).filter((group) => group.cards.length >= n);
     return (
       <div className="draft">
         <div className="step-head">
           <span className="step-no">1 / 2</span>
           <h2>選出 {n} 隻大型異獸</h2>
-          <p className="muted">點卡片選擇，點「詳情」查看招式</p>
+          <p className="muted">點流派選好三隻，或自由混搭。點已選卡片可移除。</p>
+        </div>
+        <div className="strategy-picks">
+          {groups.map(({ name, tip, cards }) => (
+            <button key={name} type="button" aria-pressed={cards.every((id) => beasts.includes(id))}
+              onClick={() => setBeasts(cards.slice(0, n))}>
+              <b>{name}</b>
+              <span>{cards.slice(0, n).map((id) => getBeast(id).name).join(' · ')}</span>
+              <small>{tip}</small>
+            </button>
+          ))}
         </div>
         <div className="card-grid">
           {view.draft.beasts.map((id, i) => (
@@ -81,7 +96,7 @@ export default function Draft({ view, onError }: { view: RoomView; onError: (m: 
       <div className="step-head">
         <span className="step-no">2 / 2</span>
         <h2>為每隻異獸裝備一隻小型異獸</h2>
-        <p className="muted">先點上方的異獸，再點下方的道具</p>
+        <p className="muted">先選裝備者，再點小型異獸。助戰每隻每局一次，隨招式發動。</p>
       </div>
       <div className="equip-slots">
         {beasts.map((b, i) => (
@@ -96,6 +111,14 @@ export default function Draft({ view, onError }: { view: RoomView; onError: (m: 
             <span className={`es-item ${items[i] ? 'has' : ''}`}>{items[i] ? getItem(items[i]!).name : '＋ 道具'}</span>
           </button>
         ))}
+      </div>
+      <div className="strategy-note">
+        <b>{getBeast(beasts[slot]).name}</b> · {STRATEGIES[getBeast(beasts[slot]).strategy].tip}
+        {getBeast(beasts[slot]).moves.filter((m) => m.combo).map((m) =>
+          <div key={m.id}>{m.name} · {moveText(m)}</div>
+        )}
+        {!beasts.some((id) => getBeast(id).moves.some((m) => m.combo === 'bury')) &&
+          <div>本隊沒有填海招式，無法消耗木石。</div>}
       </div>
       <div className="card-grid items">
         {view.draft.items.map((id, i) => {

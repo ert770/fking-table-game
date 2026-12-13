@@ -1,4 +1,18 @@
-import type { StatusId } from './types';
+import type { Combo, StatusId, Strategy } from './types';
+
+export const STRATEGIES = {
+  storm: { name: '風雨引雷', tip: '先降速搶先手，再引雷必中。換位能洗掉降速。' },
+  blight: { name: '訛火侵蝕', tip: '讓侵蝕逐輪扣血，或趁對手換位前噬蝕回血。' },
+  stone: { name: '銜石填海', tip: '木石可留給下一隻。趁早填海，或攢滿三枚再出手。' },
+  peace: { name: '安寧禦凶', tip: '主動換下時可傳最多 2 點盾，也能釋盾反攻。' },
+} satisfies Record<Strategy, { name: string; tip: string }>;
+
+export const COMBOS: Record<Combo, { name: string; desc: string }> = {
+  conduct: { name: '引雷', desc: '消耗敵方降速，必中且傷害 +3' },
+  devour: { name: '噬蝕', desc: '消耗敵方侵蝕，傷害 +4、自己回復 3 體力' },
+  bury: { name: '填海', desc: '耗盡木石，每枚傷害 +3' },
+  release: { name: '釋盾', desc: '消耗自身護盾，傷害 +4、清除敵方護盾' },
+};
 
 export const STATUS_NAME: Record<StatusId, string> = {
   atkUp: '攻擊上升',
