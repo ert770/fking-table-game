@@ -2962,6 +2962,142 @@ p {
   object-fit: cover;
 }
 
+/* ── 出戰異獸左側狀態欄（Buff / Debuff） ── */
+.active-stage {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.status-rail {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 0;
+  bottom: 0;
+  width: 54px;
+  padding: 0.3rem 0.22rem;
+  border: 1.5px solid var(--ink-soft);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--paper-light) 92%, transparent);
+  box-shadow: 0 3px 10px rgba(28, 26, 23, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  overflow: visible;
+  z-index: 6;
+}
+.status-rail-empty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  font-size: 0.68rem;
+  color: var(--ink-soft);
+  opacity: 0.65;
+}
+.status-rail-list {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+}
+.status-rail-item {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 0.22rem 0.2rem;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  line-height: 1;
+  font-weight: 800;
+  border: 1.5px solid transparent;
+  cursor: help;
+}
+.status-rail-item:hover,
+.status-rail-item:focus-visible {
+  z-index: 25;
+}
+.status-tooltip {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%) translateX(-4px);
+  background: var(--ink);
+  color: var(--paper-light);
+  padding: 0.35rem 0.55rem;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  box-shadow: 0 4px 12px rgba(28, 26, 23, 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    transform 0.12s ease;
+  z-index: 30;
+}
+.status-tooltip span {
+  font-weight: 400;
+  color: #f0e8d6;
+}
+.status-tooltip small {
+  font-weight: 400;
+  font-size: 0.66rem;
+  color: #d6c8ac;
+}
+.status-rail-item:hover .status-tooltip,
+.status-rail-item:focus-visible .status-tooltip {
+  opacity: 1;
+  transform: translateY(-50%) translateX(0);
+}
+.status-rail-item.buff {
+  background: #e6f4ea;
+  border-color: #2e7d32;
+  color: #1b5e20;
+}
+.status-rail-item.debuff {
+  background: #fce8e6;
+  border-color: #c62828;
+  color: #8e1c1c;
+}
+.status-icon {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.status-icon.filled {
+  fill: currentColor;
+  fill-opacity: 0.25;
+}
+.status-rail-count {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 600px) {
+  .status-rail {
+    right: calc(100% + 5px);
+    width: 46px;
+    padding: 0.22rem 0.16rem;
+  }
+  .status-icon {
+    width: 15px;
+    height: 15px;
+  }
+  .status-rail-count {
+    font-size: 0.66rem;
+  }
+}
+
 /* 全幅插畫卡面：透明疊字、柔和陰影與雙線外框 */
 .bcard {
   position: relative;
