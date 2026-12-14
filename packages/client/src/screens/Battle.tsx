@@ -3,6 +3,8 @@ import {
   FIELD_MAP,
   COMBOS,
   RULES,
+  STATUS_DESC,
+  STATUS_NAME,
   aliveActive,
   canAssist,
   comboBonus,
@@ -24,6 +26,8 @@ import {
   type Move,
   type PlayerState,
   type RoomView,
+  type StatusId,
+  type StatusInstance,
   type TeamId,
 } from '@shanhai/shared';
 import { socket } from '../socket';
@@ -762,6 +766,103 @@ function SupportBeastsBar({
   );
 }
 
+const DEBUFF_STATUSES = new Set<StatusId>(['atkDown', 'defDown', 'spdDown', 'burn', 'stun']);
+
+function StatusIcon({ id }: { id: StatusId }) {
+  switch (id) {
+    case 'atkUp':
+    case 'atkDown':
+      // 攻擊：劍鋒
+      return (
+        <svg viewBox="0 0 24 24" className="status-icon" aria-hidden="true">
+          <path d="M19.5 4.5 10 14m0 0-3-3m3 3 3 3m-4.5 1.5-3 1 1-3 2.5-2.5m11-9.5-2 6-5-5 6-2Z" />
+        </svg>
+      );
+    case 'defUp':
+    case 'defDown':
+      // 防禦：甲紋
+      return (
+        <svg viewBox="0 0 24 24" className="status-icon" aria-hidden="true">
+          <path d="M12 3 5 6v6c0 4.5 3 7.8 7 9 4-1.2 7-4.5 7-9V6l-7-3Zm0 4v10" />
+        </svg>
+      );
+    case 'spdUp':
+    case 'spdDown':
+      // 速度：疾羽／箭矢
+      return (
+        <svg viewBox="0 0 24 24" className="status-icon" aria-hidden="true">
+          <path d="M4 15h10M6 10h12m-4-4 6 6-6 6" />
+        </svg>
+      );
+    case 'burn':
+      // 灼燒：火焰
+      return (
+        <svg viewBox="0 0 24 24" className="status-icon" aria-hidden="true">
+          <path d="M12.5 3.5c1.5 3.2 5 5.2 5 9.2A5.5 5.5 0 0 1 6.5 13c0-2.4 1.3-4.2 2.8-5.6-.1 1.4.6 2.6 1.6 3.1-.4-2.3.4-4.9 1.6-7Z" />
+        </svg>
+      );
+    case 'regen':
+      // 再生：新芽
+      return (
+        <svg viewBox="0 0 24 24" className="status-icon" aria-hidden="true">
+          <path d="M12 20v-9m0 2c-3.5 0-6-2.5-6-6 3.5 0 6 2.5 6 6Zm0-2c0-3.5 2.5-6 6-6 0 3.5-2.5 6-6 6Z" />
+        </svg>
+      );
+    case 'stun':
+      // 暈眩：雷暈
+      return (
+        <svg viewBox="0 0 24 24" className="status-icon" aria-hidden="true">
+          <path d="M13 3 5.5 13h5l-1 8L18.5 11h-5l-.5-8Z" />
+        </svg>
+      );
+    case 'shield':
+      // 護盾：實心盾牌
+      return (
+        <svg viewBox="0 0 24 24" className="status-icon filled" aria-hidden="true">
+          <path d="M12 3 4.5 6.2V12c0 4.6 3.1 8 7.5 9.2 4.4-1.2 7.5-4.6 7.5-9.2V6.2L12 3Z" />
+        </svg>
+      );
+  }
+}
+
+function BeastStatusRail({ statuses }: { statuses: StatusInstance[] }) {
+  return (
+    <aside className="status-rail" aria-label="狀態欄">
+      {statuses.length === 0 ? (
+        <div className="status-rail-empty">無</div>
+      ) : (
+        <div className="status-rail-list">
+          {statuses.map((s) => {
+            const isDebuff = DEBUFF_STATUSES.has(s.id);
+            const badge = s.id === 'stun' ? s.turns : s.value > 1 ? s.value : s.turns;
+            return (
+              <div
+                key={s.id}
+                className={`status-rail-item ${isDebuff ? 'debuff' : 'buff'}`}
+                tabIndex={0}
+                aria-label={`${STATUS_NAME[s.id]}：${STATUS_DESC[s.id]}，數值 ${s.value}，剩餘 ${s.turns} 輪`}
+              >
+                <StatusIcon id={s.id} />
+                <span className="status-rail-count">{badge}</span>
+                <div className="status-tooltip" role="tooltip">
+                  <b>
+                    {STATUS_NAME[s.id]}
+                    {isDebuff ? '（減益）' : '（增益）'}
+                  </b>
+                  <span>{STATUS_DESC[s.id]}</span>
+                  <small>
+                    數值 {s.value} · 剩餘 {s.turns} 輪
+                  </small>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </aside>
+  );
+}
+
 function Side({
   players,
   view,
@@ -828,20 +929,23 @@ function Side({
               </div>
               {b ? (
                 // 外層：登場翻牌（換人時重新掛載）；中層：交鋒衝撞；卡片本身：受擊震動
-                <div className="enter" key={b.uid}>
-                  <div className={clash && !b.fainted ? (foe ? 'lunge-down' : 'lunge-up') : undefined}>
-                    <BeastCard
-                      cardId={b.cardId}
-                      inst={b}
-                      game={game}
-                      size={duo ? 'md' : 'lg'}
-                      targetable={targeting(p) && !b.fainted}
-                      floats={floats[b.uid]}
-                      anim={
-                        cardFx[b.uid]
-                      }
-                      onClick={() => onActive(p, b)}
-                    />
+                <div className="active-stage">
+                  <BeastStatusRail statuses={b.statuses} />
+                  <div className="enter" key={b.uid}>
+                    <div className={clash && !b.fainted ? (foe ? 'lunge-down' : 'lunge-up') : undefined}>
+                      <BeastCard
+                        cardId={b.cardId}
+                        inst={b}
+                        game={game}
+                        size={duo ? 'md' : 'lg'}
+                        targetable={targeting(p) && !b.fainted}
+                        floats={floats[b.uid]}
+                        anim={
+                          cardFx[b.uid]
+                        }
+                        onClick={() => onActive(p, b)}
+                      />
+                    </div>
                   </div>
                 </div>
               ) : (

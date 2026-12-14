@@ -30,7 +30,7 @@
      "name": "灌灌", "source": "《南山經》", "desc": "免疫暈眩。", "lore": "佩之不惑。",
     "effects": [{ "type": "immune", "statuses": ["stun"] }] },
   { "id": "ershu", "assist": { "effects": [{ "type": "heal", "amount": 3, "to": "self" }, { "type": "stones", "amount": 1, "to": "self" }] },
-     "name": "耳鼠", "source": "《北山經》", "desc": "免疫侵蝕。", "lore": "其狀如鼠，而菟首麋身，可以禦百毒。",
+     "name": "耳鼠", "source": "《北山經》", "desc": "免疫灼燒。", "lore": "其狀如鼠，而菟首麋身，可以禦百毒。",
     "effects": [{ "type": "immune", "statuses": ["burn"] }] },
   { "id": "qinggeng", "assist": { "effects": [{ "type": "status", "status": "regen", "value": 2, "turns": 1, "to": "self" }] },
      "name": "青耕", "source": "《中山經》", "desc": "免疫攻擊、防禦、速度下降。", "lore": "可以禦疫。",
