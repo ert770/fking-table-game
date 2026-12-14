@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { getBeast, type RoomView } from '@shanhai/shared';
+import { DECKS, getBeast, type RoomView } from '@shanhai/shared';
 import { socket } from '../socket';
 import { BeastCard, CardDetail } from '../components/Card';
 
@@ -19,6 +19,7 @@ export default function Lead({ view, onError }: { view: RoomView; onError: (m: s
   const [detail, setDetail] = useState<number | null>(null);
   const me = view.seats.find((s) => s.id === view.you)!;
   const player = view.game?.players.find((p) => p.id === view.you);
+  const deck = DECKS.find((d) => d.id === view.deckId);
   if (!player) return null;
   if (me.ready) return <WaitingFor view={view} what="其他玩家暗選首發" />;
 
@@ -35,6 +36,7 @@ export default function Lead({ view, onError }: { view: RoomView; onError: (m: s
         <h2>暗選首隻出戰異獸</h2>
         <p className="muted">所有人選好後同時揭曉，登場時啟動場地與道具效果</p>
       </div>
+      {deck && <div className="strategy-note"><b>{deck.name}</b> · {deck.plan}</div>}
       <div className="lead-row">
         {player.beasts.map((b, i) => (
           <div key={b.uid} className="grid-cell">
@@ -46,6 +48,7 @@ export default function Lead({ view, onError }: { view: RoomView; onError: (m: s
               anim="deal"
               delay={i * 120}
               selected={pick === i}
+              badge={deck && i === 0 ? '推薦首發' : undefined}
               onClick={() => setPick(i)}
             />
             <button className="link small" onClick={() => setDetail(i)}>

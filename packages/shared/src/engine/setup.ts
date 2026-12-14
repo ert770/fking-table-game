@@ -1,4 +1,5 @@
-import { getBeast } from '../data';
+import { BEASTS, getBeast } from '../data';
+import { STRATEGIES } from '../labels';
 import { RULES } from '../rules.config';
 import type { GameState, LogEntry, Mode, TeamId } from '../types';
 import { enterBeasts } from './effects';
@@ -35,6 +36,23 @@ export function dealCandidates(
   throw new Error('卡池不足以發出候選卡');
 }
 
+/** 四個席位輪流拿各流派的 3、3、1、1 張。每隻最多兩份，兩人局隨機抽兩手。 */
+export function dealBeastHands(numPlayers: number, rng: Rng): string[][] {
+  const hands: string[][] = [[], [], [], []];
+  const groups = Object.keys(STRATEGIES).map((key) => BEASTS.filter((b) => b.strategy === key));
+  if (RULES.candidateCount !== 8 || RULES.copiesPerCard < 2 || groups.some((g) => g.length < 5)) {
+    return dealCandidates(numPlayers, BEASTS.map((b) => b.id), rng);
+  }
+  shuffle(groups, rng).forEach((group, i) => {
+    const [a, b, c, d, e] = shuffle(group, rng).map((card) => card.id);
+    hands[i].push(a, b, c);
+    hands[(i + 1) % 4].push(c, d, e);
+    hands[(i + 2) % 4].push(a);
+    hands[(i + 3) % 4].push(e);
+  });
+  return shuffle(hands, rng).slice(0, numPlayers).map((h) => shuffle(h, rng));
+}
+
 export interface TeamChoice {
   id: string;
   name: string;
@@ -52,6 +70,7 @@ export function createGame(mode: Mode, players: TeamChoice[]): GameState {
     pendingReplacements: [],
     winner: null,
     players: players.map((p) => ({
+      stones: 0,
       id: p.id,
       name: p.name,
       team: p.team,
@@ -62,6 +81,7 @@ export function createGame(mode: Mode, players: TeamChoice[]): GameState {
           uid: `${p.id}-${i}`,
           cardId: b.cardId,
           itemId: b.itemId,
+          assistUsed: false,
           hp: card.hp,
           maxHp: card.hp,
           resource: RULES.startResource,

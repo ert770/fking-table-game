@@ -17,6 +17,11 @@ export const RULES = {
   startResource: 6,
   /** 每輪結束資源回復量 */
   resourceRegen: 2,
+  /** 通過命中骰後，每快一點速度額外閃避的百分比 */
+  dodgePerSpeed: 4,
+  maxDodge: 24,
+  maxStones: 3,
+  relayShieldCap: 2,
   /** 擊倒幾隻獲勝 */
   koToWin: { '1v1': 3, '2v2': 4 } as const,
 

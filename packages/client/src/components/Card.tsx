@@ -1,5 +1,7 @@
 import {
+  COMBOS,
   ELEMENT_NAME,
+  STRATEGIES,
   RULES,
   STATUS_DESC,
   STATUS_NAME,
@@ -39,11 +41,25 @@ export function describeEffects(effects: MoveEffect[]): string {
   return effects
     .map((e) => {
       const who = e.to === 'self' ? '自己' : '目標';
-      if (e.type === 'status') return `${who}${STATUS_NAME[e.status]} ${e.value}（${e.turns} 輪）`;
+      if (e.type === 'stones') return `木石 +${e.amount}`;
+      if (e.type === 'cleanse') return `${who}淨化`;
+      if (e.type === 'status') return `${who}${STATUS_NAME[e.status]}${e.status === 'stun' ? '' : e.value}（${e.turns}輪）`;
       if (e.type === 'heal') return `${who}回復 ${e.amount} 體力`;
-      return `${who}資源 +${e.amount}`;
+      return `${who}資源 ${e.amount > 0 ? '+' : ''}${e.amount}`;
     })
     .join('；');
+}
+
+export function describeAssist(itemId: string) {
+  const { assist } = getItem(itemId);
+  if (assist.accurate) return '本次對敵招式必中';
+  const onHit = assist.effects.some((e) => e.to === 'target');
+  return (onHit ? '命中後' : '') + describeEffects(assist.effects);
+}
+
+export function moveText(move: Move) {
+  const combo = move.combo && COMBOS[move.combo];
+  return [combo && `${combo.name} · ${combo.desc}`, describeEffects(move.effects ?? [])].filter(Boolean).join(' · ');
 }
 
 /** 可點擊的卡片：提供按鈕語意與鍵盤操作 */
@@ -160,7 +176,7 @@ export function BeastCard({
       {full && (
         <div className="bcard-full-info">
           <div className="bcard-sub">
-            大型異獸 · {card.source}
+            {STRATEGIES[card.strategy].name} · {card.source}
           </div>
           <ul className="bcard-moves">
             {card.moves.map((m) => (
@@ -172,7 +188,7 @@ export function BeastCard({
                   {m.name}
                   <small>
                     <ElementSeal el={m.element} size="sm" /> 命中{m.accuracy}+
-                    {m.effects ? ` · ${describeEffects(m.effects)}` : ''}
+                    {m.combo ? ` · ${COMBOS[m.combo].name}` : m.effects ? ` · ${describeEffects(m.effects)}` : ''}
                   </small>
                 </span>
                 <span className="bm-power">{m.power > 0 ? m.power : ''}</span>
@@ -253,7 +269,7 @@ export function ItemCard({
     <div
       className={`icard deal ${selected ? 'selected' : ''} ${onClick ? 'tappable' : ''}`}
       style={delay !== undefined ? { animationDelay: `${delay}ms` } : undefined}
-      {...pressable(onClick, `${item.name}：${item.desc}`, selected)}
+      {...pressable(onClick, `${item.name}：${item.desc} 助戰 · ${describeAssist(itemId)}`, selected)}
     >
       {badge && <span className="bcard-badge">{badge}</span>}
       <div className="icard-art">
@@ -265,6 +281,7 @@ export function ItemCard({
       </div>
       <div className="icard-info">
         <div className="icard-desc">{item.desc}</div>
+        <div className="assist-desc">助戰 · {describeAssist(itemId)}</div>
       </div>
     </div>
   );
@@ -274,16 +291,18 @@ export function ItemCard({
 export function CardDetail({
   cardId,
   inst,
+  itemId = inst?.itemId,
   game,
   onClose,
 }: {
   cardId: string;
   inst?: BeastInstance;
+  itemId?: string | null;
   game?: GameState;
   onClose: () => void;
 }) {
   const card = getBeast(cardId);
-  const item = inst?.itemId ? getItem(inst.itemId) : null;
+  const item = itemId ? getItem(itemId) : null;
   return (
     <div className="overlay" onClick={onClose}>
       <div className="detail" onClick={(e) => e.stopPropagation()}>
@@ -299,6 +318,9 @@ export function CardDetail({
           <div className="detail-stats">
             體力 {card.hp} · 攻擊 {card.atk} · 防禦 {card.def} · 速度 {card.spd}
           </div>
+          <p className="strategy-note">
+            <b>{STRATEGIES[card.strategy].name}</b>　{STRATEGIES[card.strategy].tip}
+          </p>
           <ul className="detail-moves">
             {card.moves.map((m) => (
               <li key={m.id}>
@@ -310,7 +332,7 @@ export function CardDetail({
                 <div className="muted small">
                   命中 {m.accuracy}+ · 費用 {m.cost} · {TARGET_TEXT[m.target]}
                 </div>
-                {m.effects && <div className="effect-text">{describeEffects(m.effects)}</div>}
+                {moveText(m) && <div className="effect-text">{moveText(m)}</div>}
               </li>
             ))}
           </ul>
@@ -322,6 +344,7 @@ export function CardDetail({
             <div className="detail-field">
               <b>🐾 {item.name}</b>
               <div>{item.desc}</div>
+              <div>助戰{inst?.assistUsed ? '（已用）' : '（每局一次）'} · {describeAssist(item.id)}</div>
             </div>
           )}
           {card.lore && <p className="lore">{card.lore}</p>}

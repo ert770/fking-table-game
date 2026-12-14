@@ -1,14 +1,16 @@
-import { getBeast, getMove } from '../data';
+import { getBeast, getItem, getMove } from '../data';
+import { COMBOS } from '../labels';
 import { RULES } from '../rules.config';
 import type { Action, BeastInstance, GameState, LogEntry, Move, PlayerState } from '../types';
 import {
+  applyEffect,
   applyStatus,
   checkFaints,
   checkVictory,
   enterBeasts,
-  gainResource,
   heal,
   leaveField,
+  prepareAssist,
   speedFor,
 } from './effects';
 import { rollD6, type Rng } from './rng';
@@ -16,12 +18,15 @@ import {
   activeFieldMods,
   aliveActive,
   beastName,
+  canAssist,
+  comboBonus,
   computeDamage,
   enemies,
   findPlayer,
-  hitThreshold,
+  hitOdds,
   itemEffects,
   moveCost,
+  statusValue,
 } from './stats';
 
 // ───────────────────────── 驗證 ─────────────────────────
@@ -45,6 +50,7 @@ export function validateAction(state: GameState, playerId: string, action: Actio
   const card = getBeast(b.cardId);
   const move = card.moves.find((m) => m.id === action.moveId);
   if (!move) return '這隻異獸不會這個招式';
+  if (action.assist && !canAssist(move, b)) return '此招無法搭配助戰，或已使用過助戰';
   if (b.resource < moveCost(b, move)) return '資源不足';
 
   if (move.target === 'enemy') {
@@ -113,6 +119,7 @@ export function resolveRound(input: GameState, actions: Record<string, Action>, 
       const cost = moveCost(b, move);
       b.resource -= cost;
       if (cost > 0) log.push({ t: 'pay', player: p.name, beast: beastName(b), move: move.name, cost });
+      if (action.assist) prepareAssist(p, log);
       spd = speedFor(state, p.id);
     } else {
       spd = speedFor(state, p.id, action.toIdx);
@@ -141,6 +148,7 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
 
   const doSwitches = () => {
     const entering: { playerId: string; idx: number }[] = [];
+    const relays: { to: BeastInstance; shield: number }[] = [];
     for (const e of switches) {
       const cur = aliveActive(e.player);
       if (!cur || cur.uid !== e.actorUid) {
@@ -148,11 +156,19 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
         continue;
       }
       const toIdx = (e.action as { toIdx: number }).toIdx;
+      if (getBeast(cur.cardId).strategy === 'peace') {
+        const shield = Math.min(RULES.relayShieldCap, statusValue(cur, 'shield'));
+        if (shield) relays.push({ to: e.player.beasts[toIdx], shield });
+      }
       leaveField(cur);
       log.push({ t: 'switch', player: e.player.name, from: beastName(cur), to: beastName(e.player.beasts[toIdx]) });
       entering.push({ playerId: e.player.id, idx: toIdx });
     }
     enterBeasts(state, entering, log);
+    for (const { to, shield } of relays) {
+      applyStatus(to, 'shield', shield, 1, log);
+      log.push({ t: 'info', text: `${beastName(to)} 接過 ${shield} 點護盾` });
+    }
   };
 
   if (RULES.sameSpeedSwitchFirst) doSwitches();
@@ -162,6 +178,8 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
     | { kind: 'damage'; target: BeastInstance; element: Move['element']; amount: number; base: number; eff: 'super' | 'weak' | 'normal' }
     | { kind: 'effect'; apply: () => void };
   const pending: Pending[] = [];
+  // 同速連攜讀取同一份狀態，先消耗舊狀態，再附加本組的新狀態。
+  const spends: (() => void)[] = [];
 
   for (const e of moves) {
     const actor = aliveActive(e.player);
@@ -173,7 +191,7 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
       log.push({ t: 'cancel', player: e.player.name, beast: beastName(actor), reason: 'stunned' });
       continue;
     }
-    const act = e.action as { moveId: string; targetPlayerId?: string };
+    const act = e.action as Extract<Action, { type: 'move' }>;
     const move = getMove(act.moveId);
     const targets = resolveTargets(state, e.player, actor, move, act.targetPlayerId);
     if (targets.length === 0) {
@@ -192,28 +210,45 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
       targetUids: targets.map((t) => t.uid),
     });
 
-    const roll = rollD6(rng);
-    const need = hitThreshold(state, actor, move);
-    const hit = roll >= need;
-    log.push({ t: 'roll', beast: beastName(actor), roll, need, hit });
-    if (!hit) continue;
+    const assist = act.assist && actor.itemId ? getItem(actor.itemId).assist : undefined;
+    const hits = targets.filter((target) => {
+      const roll = rollD6(rng);
+      const { need, dodgePct } = hitOdds(state, actor, target, move, assist?.accurate);
+      const dodged = roll >= need && dodgePct > 0 && rng() * 100 < dodgePct;
+      const hit = roll >= need && !dodged;
+      log.push({ t: 'roll', beast: beastName(actor), targetUid: target.uid, roll, need, hit, dodgePct, dodged });
+      return hit;
+    });
+    if (!hits.length) continue;
 
-    for (const target of targets) {
+    for (const target of hits) {
       if (move.power > 0) {
         const d = computeDamage(state, actor, target, move);
         pending.push({ kind: 'damage', target, element: move.element, ...d });
       }
+      const combo = move.combo;
+      const bonus = comboBonus(state, actor, target, move);
+      if (combo && bonus) {
+        log.push({ t: 'info', text: `${beastName(actor)} 發動${COMBOS[combo].name}，傷害 +${bonus}` });
+        spends.push(() => {
+          if (combo === 'bury') {
+            e.player.stones = 0;
+            return;
+          }
+          if (combo === 'release') actor.statuses = actor.statuses.filter((s) => s.id !== 'shield');
+          const spent = combo === 'conduct' ? 'spdDown' : combo === 'devour' ? 'burn' : 'shield';
+          target.statuses = target.statuses.filter((s) => s.id !== spent);
+        });
+        if (combo === 'devour') {
+          pending.push({ kind: 'effect', apply: () => { if (actor.hp > 0) heal(actor, 3, log); } });
+        }
+      }
     }
-    for (const eff of move.effects ?? []) {
-      const recipients = eff.to === 'self' ? [actor] : targets;
+    const extra = assist?.effects.filter((eff) => eff.to === 'target') ?? [];
+    for (const eff of [...(move.effects ?? []), ...extra]) {
+      const recipients = eff.to === 'self' ? [actor] : hits;
       for (const r of recipients) {
-        const apply =
-          eff.type === 'status'
-            ? () => applyStatus(r, eff.status, eff.value, eff.turns, log)
-            : eff.type === 'heal'
-              ? () => heal(r, eff.amount, log)
-              : () => gainResource(r, eff.amount, log);
-        pending.push({ kind: 'effect', apply: () => r.hp > 0 && apply() });
+        pending.push({ kind: 'effect', apply: () => applyEffect(e.player, r, eff, log) });
       }
     }
   }
@@ -234,6 +269,7 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
     }
   }
   // 傷害先套用；體力歸零者不再接受治療／狀態
+  for (const spend of spends) spend();
   for (const p of pending) if (p.kind === 'effect') p.apply();
 
   if (!RULES.sameSpeedSwitchFirst) doSwitches();

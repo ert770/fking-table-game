@@ -1,5 +1,6 @@
 import {
-  BEASTS,
+  DECKS,
+  dealBeastHands,
   ITEMS,
   RULES,
   applyReplacements,
@@ -57,7 +58,7 @@ export class Room {
   endReason?: string;
 
   private candidates = new Map<string, { beasts: string[]; items: string[] }>();
-  private picks = new Map<string, DraftPick>();
+  private picks = new Map<string, DraftPick & { deckId?: string }>();
   private leads = new Map<string, number>();
   private actions = new Map<string, Action>();
   private replacements = new Map<string, number>();
@@ -163,7 +164,7 @@ export class Room {
     for (const t of [0, 1] as TeamId[]) {
       if (this.seats.filter((s) => s.team === t).length !== this.capacity / 2) return fail('兩隊人數需相同');
     }
-    const beastHands = dealCandidates(this.seats.length, BEASTS.map((b) => b.id), this.rng);
+    const beastHands = dealBeastHands(this.seats.length, this.rng);
     const itemHands = dealCandidates(this.seats.length, ITEMS.map((i) => i.id), this.rng);
     this.seats.forEach((s, i) => this.candidates.set(s.id, { beasts: beastHands[i], items: itemHands[i] }));
     this.picks.clear();
@@ -174,16 +175,30 @@ export class Room {
     return ok;
   }
 
-  submitDraft(token: string, pick: DraftPick): Result {
+  submitDraft(token: string, pick: DraftPick | { deckId: string }): Result {
     const seat = this.seatByToken(token);
     if (!seat || this.phase !== 'draft') return fail('目前不是選卡階段');
-    const cand = this.candidates.get(seat.id)!;
-    const n = RULES.teamSize;
-    if (pick.beasts.length !== n || new Set(pick.beasts).size !== n) return fail(`請選 ${n} 隻不同的大型異獸`);
-    if (pick.items.length !== n || new Set(pick.items).size !== n) return fail(`請選 ${n} 隻不同的小型異獸並各自裝備`);
-    if (!pick.beasts.every((b) => cand.beasts.includes(b))) return fail('只能從你的候選卡中選');
-    if (!pick.items.every((b) => cand.items.includes(b))) return fail('只能從你的候選卡中選');
-    this.picks.set(seat.id, pick);
+    if (!pick || typeof pick !== 'object') return fail('無效的牌組');
+    if ('deckId' in pick) {
+      const deck = DECKS.find((d) => d.id === pick.deckId);
+      if (!deck) return fail('找不到這套牌組');
+      this.picks.set(seat.id, {
+        deckId: deck.id,
+        beasts: deck.members.map(([beast]) => beast),
+        items: deck.members.map(([, item]) => item),
+      });
+    } else {
+      const cand = this.candidates.get(seat.id)!;
+      const n = RULES.teamSize;
+      const { beasts, items } = pick;
+      if (!Array.isArray(beasts) || beasts.length !== n || new Set(beasts).size !== n)
+        return fail(`請選 ${n} 隻不同的大型異獸`);
+      if (!Array.isArray(items) || items.length !== n || new Set(items).size !== n)
+        return fail(`請選 ${n} 隻不同的小型異獸並各自裝備`);
+      if (!beasts.every((b) => cand.beasts.includes(b))) return fail('只能從你的候選卡中選');
+      if (!items.every((b) => cand.items.includes(b))) return fail('只能從你的候選卡中選');
+      this.picks.set(seat.id, { beasts, items });
+    }
 
     if (this.picks.size === this.seats.length) {
       this.game = createGame(
@@ -364,6 +379,7 @@ export class Room {
       })),
       you: me.id,
       draft: this.phase === 'draft' ? this.candidates.get(me.id) : undefined,
+      deckId: this.phase === 'lead' ? this.picks.get(me.id)?.deckId : undefined,
       game,
       lastLog: this.lastLog,
       deadline: this.deadline,

@@ -1,15 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   FIELD_MAP,
+  COMBOS,
   RULES,
   aliveActive,
+  canAssist,
+  comboBonus,
   computeDamage,
   getBeast,
   getItem,
   getMove,
-  hitThreshold,
+  hitOdds,
   koCount,
   moveCost,
+  prepareAssist,
+  speedDodgePct,
+  statOf,
   type Action,
   type BeastInstance,
   type Element,
@@ -21,7 +27,7 @@ import {
   type TeamId,
 } from '@shanhai/shared';
 import { socket } from '../socket';
-import { BeastCard, CardArt, CardDetail, ElementSeal, ItemCard, TARGET_TEXT, describeEffects } from '../components/Card';
+import { BeastCard, CardArt, CardDetail, ElementSeal, ItemCard, TARGET_TEXT, describeAssist, moveText } from '../components/Card';
 import { AttackOverlay, type AttackAnim, type AttackTargetAnim } from '../components/AttackOverlay';
 import { useHpFloats, type Float } from '../hooks/useHpFloats';
 import { FieldReveal, fieldBackdrop } from '../components/FieldReveal';
@@ -31,6 +37,7 @@ import { TEAM_NAME } from './Lobby';
 interface ParsedTarget {
   uid: string;
   hit: boolean;
+  dodged?: boolean;
   damage?: number;
   eff?: 'super' | 'weak' | 'normal';
   /** 這一擊之後的體力（用來逐步更新畫面） */
@@ -74,11 +81,11 @@ function extractAttacks(log: LogEntry[]): ParsedAttack[] {
     if (entry.t !== 'use' || !entry.element || !entry.actorUid || !entry.targetUids?.length) continue;
     if (!isAttackMove(entry.moveId)) continue;
     const element = entry.element;
-    const next = log[i + 1];
-    const hit = next?.t === 'roll' ? next.hit : true;
-
-    const targets = entry.targetUids.map((uid): ParsedTarget => {
-      if (!hit) return { uid, hit: false };
+    const targets = entry.targetUids.map((uid, index): ParsedTarget => {
+      const roll = log[i + 1 + index];
+      if (roll?.t === 'roll' && roll.targetUid === uid && !roll.hit) {
+        return { uid, hit: false, dodged: roll.dodged };
+      }
       for (let j = i + 1; j < log.length; j++) {
         const d = log[j];
         if (d.t === 'speedGroup' || d.t === 'round') break;
@@ -161,6 +168,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const need = RULES.koToWin[view.mode];
 
   const [pendingMove, setPendingMove] = useState<Move | null>(null);
+  const [assist, setAssist] = useState(false);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [detail, setDetail] = useState<BeastInstance | null>(null);
   const [inspectItem, setInspectItem] = useState<InspectItem | null>(null);
@@ -368,6 +376,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   }, [game.round, lastRound]);
   useEffect(() => {
     setPendingMove(null);
+    setAssist(false);
     setConfirm(null);
   }, [game.round, view.phase]);
 
@@ -383,9 +392,16 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   const mustReplace = !playbackActive && view.phase === 'replace' && game.pendingReplacements.includes(me.id) && !mySeat.ready;
   const aliveFoes = foes.filter((p) => aliveActive(p));
   const aliveAllies = allies.filter((p) => aliveActive(p));
+  const boosting = assist && canAct && !!myBeast.itemId && !myBeast.assistUsed;
+  const previewMe = boosting ? structuredClone(me) : me;
+  if (boosting) prepareAssist(previewMe, []);
+  const previewGame = boosting
+    ? { ...game, players: game.players.map((p) => p.id === me.id ? previewMe : p) }
+    : game;
 
   const send = (action: Action) => {
-    socket.emit('submitAction', action, (r) => {
+    const choice = boosting && action.type === 'move' ? { ...action, assist: true } : action;
+    socket.emit('submitAction', choice, (r) => {
       if (!r.ok && r.error) onError(r.error);
     });
     setPendingMove(null);
@@ -503,6 +519,9 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
       />
 
       <div className="sheet">
+        {view.phase !== 'ended' && (
+          <RoundNotes log={view.lastLog ?? []} />
+        )}
         {view.phase === 'ended' ? null : playbackActive && view.phase === 'replace' ? (
           <div className="sheet-msg">本輪攻擊結算中…</div>
         ) : mustReplace ? (
@@ -526,11 +545,42 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
             </button>
           </div>
         ) : (
-          <div className="move-grid" key={game.round}>
-            {getBeast(myBeast.cardId).moves.map((m) => (
-              <MoveButton key={m.id} game={game} me={me} foes={aliveFoes} move={m} onClick={() => chooseMove(m)} />
-            ))}
-          </div>
+          <>
+            <div className="matchup">
+              {aliveFoes.map((f) => {
+                const target = aliveActive(f)!;
+                const actor = aliveActive(previewMe)!;
+                const diff = statOf(game, actor, 'spd') - statOf(game, target, 'spd');
+                const dodge = speedDodgePct(Math.abs(diff));
+                return (
+                  <span key={f.id}>
+                    對{aliveFoes.length > 1 ? f.name : getBeast(target.cardId).name} ·
+                    {diff === 0 ? ' 同速' : diff > 0
+                      ? ` 先手 · 我閃避 ${dodge}%`
+                      : ` 後手 · 敵閃避 ${dodge}%`}
+                  </span>
+                );
+              })}
+              {(previewMe.stones > 0 || me.beasts.some((b) => getBeast(b.cardId).strategy === 'stone')) &&
+                <b>木石 {previewMe.stones} / {RULES.maxStones}</b>}
+            </div>
+            {myBeast.itemId && (
+              <button className="assist-toggle" disabled={myBeast.assistUsed} aria-pressed={boosting}
+                onClick={() => setAssist(!boosting)}>
+                <b>{getItem(myBeast.itemId).name}助戰</b>
+                <span>{myBeast.assistUsed ? '已用' : boosting ? '隨招發動 · 取消' : '啟用 · 限一次'}</span>
+                {!myBeast.assistUsed && <small>{describeAssist(myBeast.itemId)}</small>}
+              </button>
+            )}
+            <div className="move-grid" key={game.round}>
+              {getBeast(myBeast.cardId).moves.map((m) => (
+                <MoveButton key={m.id} game={previewGame} me={previewMe} foes={aliveFoes} move={m}
+                  incompatible={boosting && !canAssist(m, myBeast)}
+                  accurate={boosting && !!getItem(myBeast.itemId!).assist.accurate}
+                  onClick={() => chooseMove(m)} />
+              ))}
+            </div>
+          </>
         )}
       </div>
 
@@ -759,6 +809,7 @@ function Side({
               {foe && bench}
               <div className="player-tag">
                 {p.name}
+                {p.stones > 0 && <span> · 木石 {p.stones}</span>}
                 {p.id === view.you && '（你）'}
                 {seat && !seat.connected && <span className="offline-dot">離線</span>}
                 {seat?.ready && view.phase !== 'ended' && <span className="ready-dot">✓</span>}
@@ -795,34 +846,50 @@ function Side({
   );
 }
 
+function RoundNotes({ log }: { log: LogEntry[] }) {
+  const notes = log.flatMap((e) => e.t === 'info' ? [e.text]
+    : e.t === 'roll' && e.dodged ? [`${e.beast} 的招式被閃避（${e.dodgePct}%）`] : []);
+  if (!notes.length || !logRound(log)) return null;
+  return (
+    <details className="round-notes">
+      <summary>上輪戰況 · {notes.length} 則</summary>
+      {notes.map((text, i) => <div key={i}>{text}</div>)}
+    </details>
+  );
+}
+
 function MoveButton({
   game,
   me,
   foes,
   move,
+  incompatible,
+  accurate,
   onClick,
 }: {
   game: GameState;
   me: PlayerState;
   foes: PlayerState[];
   move: Move;
+  incompatible: boolean;
+  accurate: boolean;
   onClick: () => void;
 }) {
   const b = aliveActive(me)!;
   const cost = moveCost(b, move);
-  const need = hitThreshold(game, b, move);
-  const pct = Math.round(((7 - need) / 6) * 100);
   const affordable = b.resource >= cost;
   const preview =
-    move.power > 0
+    move.target === 'enemy' || move.target === 'allEnemies'
       ? foes.map((f) => {
           const t = aliveActive(f)!;
-          const d = computeDamage(game, b, t, move);
-          return { name: getBeast(t.cardId).name, amount: d.amount, eff: d.eff };
+          const d = move.power > 0 ? computeDamage(game, b, t, move) : null;
+          const { hitPct } = hitOdds(game, b, t, move, accurate);
+          const combo = move.combo && comboBonus(game, b, t, move) ? COMBOS[move.combo].name : '';
+          return { id: f.id, name: f.name, d, hitPct, combo };
         })
       : [];
   return (
-    <button className={`move el-${move.element}`} disabled={!affordable} onClick={onClick}>
+    <button className={`move el-${move.element}`} disabled={!affordable || incompatible} onClick={onClick}>
       <div className="move-cost">
         {Array.from({ length: cost }, (_, i) => (
           <i key={i} />
@@ -835,20 +902,22 @@ function MoveButton({
         <span className="move-power">{move.power > 0 ? move.power : ''}</span>
       </div>
       <div className="move-sub">
-        命中 {pct}% · {TARGET_TEXT[move.target]}
+        {TARGET_TEXT[move.target]}{!preview.length && ` · 命中 ${hitOdds(game, b, b, move).hitPct}%`}
       </div>
       {preview.length > 0 && (
         <div className="move-preview">
           {preview.map((p) => (
-            <span key={p.name} className={`eff-${p.eff}`}>
-              {foes.length > 1 ? `${p.name} ` : '預估 '}
-              {p.amount}
-              {p.eff === 'super' ? ' 剋!' : p.eff === 'weak' ? ' 被剋' : ''}
+            <span key={p.id} className={`eff-${p.d?.eff ?? 'normal'}`}>
+              {foes.length > 1 ? `${p.name} · ` : ''}命中 {p.hitPct}%
+              {p.d && ` · 傷害 ${p.d.amount}`}
+              {p.d?.eff === 'super' ? ' 剋!' : p.d?.eff === 'weak' ? ' 被剋' : ''}
+              {p.combo && <b> · {p.combo}生效</b>}
             </span>
           ))}
         </div>
       )}
-      {move.effects && <div className="move-eff">{describeEffects(move.effects)}</div>}
+      {moveText(move) && <div className="move-eff">{moveText(move)}</div>}
+      {incompatible && <div className="move-lock">助戰限對敵招式</div>}
       {!affordable && <div className="move-lock">資源不足</div>}
     </button>
   );

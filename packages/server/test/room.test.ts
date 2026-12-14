@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aliveActive, getBeast, mulberry32, moveCost, type RoomView } from '@shanhai/shared';
+import { DECKS, aliveActive, getBeast, mulberry32, moveCost, type RoomView } from '@shanhai/shared';
 import { Room } from '../src/room';
 
 function setup(mode: '1v1' | '2v2', seed = 7) {
@@ -51,6 +51,36 @@ function playToEnd(room: Room, tokens: string[], maxSteps = 500) {
 }
 
 describe('Room 流程', () => {
+  it('預組牌組由伺服器配對，送出前保密，可與自由組隊和重複選牌共存', () => {
+    const { room, tokens } = setup('2v2');
+    room.start('t1');
+    const deck = DECKS[0];
+    expect(room.submitDraft('t1', { deckId: 'missing' }).ok).toBe(false);
+    expect(room.submitDraft('t1', { deckId: deck.id, beasts: [], items: [] }).ok).toBe(true);
+    expect(room.viewFor('t2')!.game).toBeNull();
+    expect(room.viewFor('t2')!.deckId).toBeUndefined();
+    expect(room.submitDraft('t2', { deckId: deck.id }).ok).toBe(true);
+    expect(room.submitDraft('t3', { deckId: DECKS[19].id }).ok).toBe(true);
+    draftAll(room, ['t4']);
+    expect(room.phase).toBe('lead');
+    expect(room.viewFor('t1')!.deckId).toBe(deck.id);
+    expect(room.viewFor('t4')!.deckId).toBeUndefined();
+    expect(room.game!.players[0].beasts.map((b) => [b.cardId, b.itemId])).toEqual(deck.members);
+    for (const t of tokens) expect(room.submitLead(t, 1).ok).toBe(true);
+    expect(room.phase).toBe('battle');
+    expect(room.game!.players.every((p) => p.activeIdx === 1)).toBe(true);
+    room.dispose();
+  });
+
+  it('一對一可直接用預組牌組打完一局', () => {
+    const { room, tokens } = setup('1v1');
+    room.start('t1');
+    tokens.forEach((t, i) => expect(room.submitDraft(t, { deckId: DECKS[i * 10].id }).ok).toBe(true));
+    playToEnd(room, tokens);
+    expect(room.phase).toBe('ended');
+    room.dispose();
+  });
+
   it('人數不足不能開始；只有房主能開始', () => {
     const room = new Room('X', '1v1', () => {});
     room.join('a', 'A');

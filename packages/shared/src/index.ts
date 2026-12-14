@@ -2,6 +2,7 @@ export * from './types';
 export * from './protocol';
 export { RULES } from './rules.config';
 export * from './data';
+export * from './data/decks';
 export * from './engine/rng';
 export * from './engine/stats';
 export * from './engine/effects';

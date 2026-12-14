@@ -6,6 +6,7 @@ export interface AttackTargetAnim {
   uid: string;
   rect: DOMRect;
   hit: boolean;
+  dodged?: boolean;
   damage?: number;
   eff?: 'super' | 'weak' | 'normal';
 }
@@ -116,7 +117,7 @@ export function AttackOverlay({ anim }: { anim: AttackAnim }) {
                   {/* 未命中：殘影掠過＋印章式提示 */}
                   <div className="atk-miss-swish" style={{ '--angle': projStyle['--angle' as keyof CSSProperties] } as CSSProperties} />
                   <div className="atk-miss-float">
-                    <span className="miss-seal">未命中</span>
+                    <span className="miss-seal">{t.dodged ? '閃避' : '未命中'}</span>
                   </div>
                 </>
               )}
