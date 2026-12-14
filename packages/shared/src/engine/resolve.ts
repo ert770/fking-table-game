@@ -1,5 +1,4 @@
 import { getBeast, getItem, getMove } from '../data';
-import { COMBOS } from '../labels';
 import { RULES } from '../rules.config';
 import type { Action, BeastInstance, GameState, LogEntry, Move, PlayerState } from '../types';
 import {
@@ -222,6 +221,9 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
     if (!hits.length) continue;
 
     for (const target of hits) {
+      if (assist?.accurate && actor.itemId) {
+        log.push({ t: 'assistHit', beast: beastName(actor), actorUid: actor.uid, item: getItem(actor.itemId).name, target: beastName(target) });
+      }
       if (move.power > 0) {
         const d = computeDamage(state, actor, target, move);
         pending.push({ kind: 'damage', target, element: move.element, ...d });
@@ -229,7 +231,7 @@ function resolveGroup(state: GameState, group: Entry[], rng: Rng, log: LogEntry[
       const combo = move.combo;
       const bonus = comboBonus(state, actor, target, move);
       if (combo && bonus) {
-        log.push({ t: 'info', text: `${beastName(actor)} 發動${COMBOS[combo].name}，傷害 +${bonus}` });
+        log.push({ t: 'combo', beast: beastName(actor), actorUid: actor.uid, target: beastName(target), combo, bonus });
         spends.push(() => {
           if (combo === 'bury') {
             e.player.stones = 0;
@@ -348,7 +350,12 @@ function roundEnd(state: GameState, log: LogEntry[]): void {
   for (const p of state.players) {
     for (const b of p.beasts) {
       if (b.fainted && !RULES.faintedRegenResource) continue;
+      const before = b.resource;
       b.resource = Math.min(RULES.maxResource, b.resource + regen);
+      // 備戰異獸的名字可能尚未公開，所以公開戰報只列在場者。
+      if (p.activeIdx !== null && b === p.beasts[p.activeIdx] && b.resource !== before) {
+        log.push({ t: 'resource', target: beastName(b), targetUid: b.uid, amount: b.resource - before });
+      }
     }
   }
 

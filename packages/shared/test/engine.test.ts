@@ -3,6 +3,7 @@ import {
   BEASTS,
   ITEMS,
   RULES,
+  applyEffect,
   applyReplacements,
   computeDamage,
   createGame,
@@ -16,6 +17,7 @@ import {
   statOf,
   validateAction,
   type GameState,
+  type LogEntry,
   type TeamChoice,
 } from '../src';
 
@@ -409,5 +411,43 @@ describe('開局（7）', () => {
     const s = duel(['zhuyan', 'zhuyan', 'zhuyan'], ['kui', 'kui', 'kui'], [['bowei'], []]);
     expect(statOf(s, s.players[0].beasts[0], 'atk')).toBe(7);
     expect(statOf(s, s.players[0].beasts[1], 'atk')).toBe(6);
+  });
+});
+
+describe('即時效果的公開戰報', () => {
+  it('記錄實際補量、木石差額和被淨化的狀態', () => {
+    const state = duel(['jingwei', 'kui', 'zheng'], ['bifang', 'zhuyan', 'tiangou']);
+    const player = state.players[0];
+    const beast = player.beasts[0];
+    const log: LogEntry[] = [];
+    beast.hp = beast.maxHp - 1;
+    player.stones = RULES.maxStones - 1;
+    beast.statuses = [
+      { id: 'burn', value: 1, turns: 2, fresh: false },
+      { id: 'shield', value: 2, turns: 1, fresh: false },
+    ];
+    applyEffect(player, beast, { type: 'heal', amount: 3, to: 'self' }, log);
+    applyEffect(player, beast, { type: 'stones', amount: 2, to: 'self' }, log);
+    applyEffect(player, beast, { type: 'stones', amount: 2, to: 'self' }, log);
+    applyEffect(player, beast, { type: 'cleanse', to: 'self' }, log);
+    applyEffect(player, beast, { type: 'cleanse', to: 'self' }, log);
+    expect(log).toMatchObject([
+      { t: 'heal', targetUid: beast.uid, amount: 1 },
+      { t: 'stones', targetUid: beast.uid, amount: 1 },
+      { t: 'cleanse', targetUid: beast.uid, statuses: ['burn'] },
+    ]);
+    expect(beast.statuses.map((status) => status.id)).toEqual(['shield']);
+  });
+
+  it('備戰異獸照常回復資源，但不會出現在公開回資源紀錄', () => {
+    const state = duel(['jingwei', 'kui', 'zheng'], ['bifang', 'zhuyan', 'tiangou']);
+    const hidden = state.players[0].beasts[1];
+    hidden.resource = 0;
+    const result = resolveRound(state, {
+      A: { type: 'move', moveId: move('jingwei', 0) },
+      B: { type: 'move', moveId: move('bifang', 0) },
+    }, fixedDice(1, 1));
+    expect(result.state.players[0].beasts[1].resource).toBe(RULES.resourceRegen);
+    expect(result.log.filter((entry) => entry.t === 'resource' && entry.targetUid === hidden.uid)).toEqual([]);
   });
 });
