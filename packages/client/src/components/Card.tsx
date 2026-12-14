@@ -291,16 +291,18 @@ export function ItemCard({
 export function CardDetail({
   cardId,
   inst,
+  itemId = inst?.itemId,
   game,
   onClose,
 }: {
   cardId: string;
   inst?: BeastInstance;
+  itemId?: string | null;
   game?: GameState;
   onClose: () => void;
 }) {
   const card = getBeast(cardId);
-  const item = inst?.itemId ? getItem(inst.itemId) : null;
+  const item = itemId ? getItem(itemId) : null;
   return (
     <div className="overlay" onClick={onClose}>
       <div className="detail" onClick={(e) => e.stopPropagation()}>

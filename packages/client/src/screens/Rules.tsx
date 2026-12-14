@@ -1,4 +1,4 @@
-import { COMBOS, RULES, STRATEGIES } from '@shanhai/shared';
+import { COMBOS, DECKS, RULES, STRATEGIES } from '@shanhai/shared';
 
 export default function Rules({ onClose }: { onClose: () => void }) {
   return (
@@ -18,8 +18,8 @@ export default function Rules({ onClose }: { onClose: () => void }) {
 
         <h3>開局</h3>
         <ol>
-          <li>從 {RULES.candidateCount} 張大型異獸中選 {RULES.teamSize} 隻。每手有兩組流派可直接選用，也可混搭。</li>
-          <li>從 {RULES.candidateCount} 張小型異獸候選卡中選 {RULES.teamSize} 隻，分別裝備給大型異獸。</li>
+          <li>從 {DECKS.length} 套牌組挑一套，每套已配好三隻大型異獸與各自的助戰。多人可選同一套。</li>
+          <li>也可選「自由組隊」，從大型、小型各 {RULES.candidateCount} 張候選卡中各挑 {RULES.teamSize} 隻，自行搭配。</li>
           <li>暗選首隻出戰異獸，所有人同時揭曉；登場時啟動場地與道具效果。</li>
         </ol>
 

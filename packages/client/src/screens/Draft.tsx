@@ -3,18 +3,22 @@ import { RULES, STRATEGIES, getBeast, getItem, type RoomView, type Strategy } fr
 import { socket } from '../socket';
 import { BeastCard, CardDetail, ItemCard, moveText } from '../components/Card';
 import { WaitingFor } from './Lead';
+import DeckPicker from './DeckPicker';
 
 export default function Draft({ view, onError }: { view: RoomView; onError: (m: string) => void }) {
   const [beasts, setBeasts] = useState<string[]>([]);
   const [items, setItems] = useState<(string | null)[]>([null, null, null]);
   const [slot, setSlot] = useState(0);
-  const [step, setStep] = useState<'beasts' | 'items'>('beasts');
+  const [step, setStep] = useState<'decks' | 'beasts' | 'items'>('decks');
   const [detail, setDetail] = useState<string | null>(null);
   const me = view.seats.find((s) => s.id === view.you)!;
   const n = RULES.teamSize;
 
   if (!view.draft) return null;
-  if (me.ready) return <WaitingFor view={view} what="其他玩家選卡" />;
+  if (me.ready) return <WaitingFor view={view} what="其他玩家選牌組" />;
+  if (step === 'decks') {
+    return <DeckPicker onCustom={() => setStep('beasts')} onError={onError} />;
+  }
 
   const toggleBeast = (id: string) =>
     setBeasts((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < n ? [...cur, id] : cur));
@@ -41,7 +45,7 @@ export default function Draft({ view, onError }: { view: RoomView; onError: (m: 
     return (
       <div className="draft">
         <div className="step-head">
-          <span className="step-no">1 / 2</span>
+          <button className="link" onClick={() => setStep('decks')}>‹ 返回預組牌組</button>
           <h2>選出 {n} 隻大型異獸</h2>
           <p className="muted">點流派選好三隻，或自由混搭。點已選卡片可移除。</p>
         </div>

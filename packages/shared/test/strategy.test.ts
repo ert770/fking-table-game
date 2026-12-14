@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BEASTS,
+  DECKS,
   ITEMS,
   RULES,
   STRATEGIES,
@@ -9,6 +10,7 @@ import {
   dealBeastHands,
   fixedDice,
   getBeast,
+  getItem,
   getMove,
   hitOdds,
   mulberry32,
@@ -50,6 +52,33 @@ const use = (moveId: string, targetPlayerId = 'B', assist = false): Action => ({
   assist,
 });
 const swap = { type: 'switch', toIdx: 1 } as const;
+
+describe('預組牌組', () => {
+  it('四派各五套，陣容不重複，每隻大型異獸均有推薦首發，每隻小型異獸都有出場', () => {
+    expect(DECKS).toHaveLength(20);
+    expect(new Set(DECKS.map((d) => d.id)).size).toBe(20);
+    expect(new Set(DECKS.map((d) => d.name)).size).toBe(20);
+    expect(new Set(DECKS.map((d) => d.members.map(([id]) => id).sort().join(','))).size).toBe(20);
+    expect(new Set(DECKS.map((d) => d.members[0][0]))).toEqual(new Set(BEASTS.map((b) => b.id)));
+    expect(new Set(DECKS.flatMap((d) => d.members.map(([, id]) => id)))).toEqual(new Set(ITEMS.map((i) => i.id)));
+    for (const key of Object.keys(STRATEGIES)) {
+      expect(DECKS.filter((d) => d.strategy === key)).toHaveLength(5);
+    }
+    for (const d of DECKS) {
+      const cards = d.members.map(([id]) => getBeast(id));
+      const items = d.members.map(([, id]) => getItem(id));
+      expect(new Set(cards).size).toBe(RULES.teamSize);
+      expect(new Set(items).size).toBe(RULES.teamSize);
+      expect(cards[0].strategy).toBe(d.strategy);
+      const moves = cards.flatMap((b) => b.moves);
+      const combo = { storm: 'conduct', blight: 'devour', stone: 'bury', peace: 'release' }[d.strategy];
+      expect(moves.some((m) => m.combo === combo)).toBe(true);
+      for (const [, move] of d.plan.matchAll(/「([^」]+)」/g)) {
+        expect(moves.map((m) => m.name)).toContain(move);
+      }
+    }
+  });
+});
 
 describe('流派發牌', () => {
   it('每手有兩套三張流派，每套都有起手與連攜，每種最多兩份', () => {

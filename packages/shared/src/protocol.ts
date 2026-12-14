@@ -24,6 +24,8 @@ export interface RoomView {
   you: string;
   /** 只有自己的候選卡 */
   draft?: { beasts: string[]; items: string[] };
+  /** 自己選用的預組牌組，供首發畫面顯示建議 */
+  deckId?: string;
   /** 對戰狀態（draft 前為 null；暗選首發時看不到對手首發） */
   game: GameState | null;
   /** 最近一次結算的紀錄（供客戶端播放攻擊動畫） */
@@ -51,7 +53,7 @@ export interface ClientToServer {
   leaveRoom: () => void;
   setTeam: (team: TeamId) => void;
   startGame: (cb: (r: { ok: boolean; error?: string }) => void) => void;
-  submitDraft: (pick: DraftPick, cb: (r: { ok: boolean; error?: string }) => void) => void;
+  submitDraft: (pick: DraftPick | { deckId: string }, cb: (r: { ok: boolean; error?: string }) => void) => void;
   submitLead: (idx: number, cb: (r: { ok: boolean; error?: string }) => void) => void;
   submitAction: (action: Action, cb: (r: { ok: boolean; error?: string }) => void) => void;
   submitReplacement: (idx: number, cb: (r: { ok: boolean; error?: string }) => void) => void;
