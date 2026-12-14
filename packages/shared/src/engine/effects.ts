@@ -94,6 +94,7 @@ export function enterBeasts(
     const p = state.players.find((x) => x.id === playerId)!;
     p.activeIdx = idx;
     const b = p.beasts[idx];
+    b.revealed = true;
     b.statuses = [];
     log.push({ t: 'enter', player: p.name, beast: beastName(b) });
 
