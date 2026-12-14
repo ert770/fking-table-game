@@ -1,20 +1,19 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   FIELD_MAP,
-  COMBOS,
   RULES,
   STATUS_DESC,
   STATUS_NAME,
   aliveActive,
   canAssist,
-  comboBonus,
-  computeDamage,
   getBeast,
   getItem,
   getMove,
   hitOdds,
+  hitThreshold,
   koCount,
   moveCost,
+  movePower,
   prepareAssist,
   speedDodgePct,
   statOf,
@@ -36,6 +35,7 @@ import { AttackOverlay, type AttackAnim, type AttackTargetAnim } from '../compon
 import { useHpFloats, type Float } from '../hooks/useHpFloats';
 import { FieldReveal, fieldBackdrop } from '../components/FieldReveal';
 import { buildPlaybackTimeline } from '../battlePlayback';
+import { battleEffectNote, describeFieldEffect, fieldsForBeast, previewMove } from '../battleEffects';
 import { TEAM_NAME } from './Lobby';
 
 interface ParsedTarget {
@@ -202,6 +202,10 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   // 畫面上顯示的對戰狀態（播放中會暫時停在攻擊前的體力）
   const shown = withOverride(playbackBase ?? game, hpOverride);
   const floats = useHpFloats(shown);
+  const [effectCues, setEffectCues] = useState<Record<string, string[]>>({});
+  const lastCueRound = useRef(logRound(view.lastLog));
+  const cueTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(cueTimer.current), []);
 
   const clearAnimTimers = () => {
     for (const t of animTimersRef.current) window.clearTimeout(t);
@@ -391,6 +395,19 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
     (playedRoundRef.current === null || newLogRound > playedRoundRef.current) &&
     extractAttacks(view.lastLog ?? []).length > 0;
 
+  useEffect(() => {
+    if (playbackActive || pendingPlayback || newLogRound === null || lastCueRound.current === newLogRound) return;
+    lastCueRound.current = newLogRound;
+    const cues: Record<string, string[]> = {};
+    for (const entry of view.lastLog ?? []) {
+      const note = battleEffectNote(entry);
+      if (note?.uid && note.cue) (cues[note.uid] ??= []).push(note.cue);
+    }
+    setEffectCues(cues);
+    window.clearTimeout(cueTimer.current);
+    cueTimer.current = window.setTimeout(() => setEffectCues({}), 2200);
+  }, [newLogRound, pendingPlayback, playbackActive, view.lastLog]);
+
   const myBeast = aliveActive(me);
   const canAct = view.phase === 'battle' && !!myBeast && !mySeat.ready;
   const mustReplace = !playbackActive && view.phase === 'replace' && game.pendingReplacements.includes(me.id) && !mySeat.ready;
@@ -498,6 +515,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         view={view}
         game={shown}
         floats={floats}
+        effectCues={effectCues}
         targeting={targeting}
         cardFx={cardFx}
         onActive={tapActive}
@@ -507,13 +525,14 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         foe
       />
 
-      <FieldStrip game={game} />
+      <FieldStrip game={shown} />
 
       <Side
         players={shown.players.filter((p) => p.team === me.team)}
         view={view}
         game={shown}
         floats={floats}
+        effectCues={effectCues}
         targeting={targeting}
         cardFx={cardFx}
         onActive={tapActive}
@@ -524,9 +543,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
       />
 
       <div className="sheet">
-        {view.phase !== 'ended' && (
-          <RoundNotes log={view.lastLog ?? []} />
-        )}
+        {!playbackActive && !pendingPlayback && <RoundNotes log={view.lastLog ?? []} />}
         {view.phase === 'ended' ? null : playbackActive && view.phase === 'replace' ? (
           <div className="sheet-msg">本輪攻擊結算中…</div>
         ) : mustReplace ? (
@@ -543,11 +560,19 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
               .map((s) => s.name)}
           />
         ) : pendingMove ? (
-          <div className="sheet-msg">
-            點選{pendingMove.target === 'enemy' ? '對手' : '己方'}異獸作為「{pendingMove.name}」的目標
-            <button className="btn small" onClick={() => setPendingMove(null)}>
-              取消
-            </button>
+          <div className="target-choice">
+            <div className="sheet-msg">
+              點選{pendingMove.target === 'enemy' ? '對手' : '己方'}異獸作為「{pendingMove.name}」的目標
+              <button className="btn small" onClick={() => setPendingMove(null)}>
+                取消
+              </button>
+            </div>
+            <div className="move-preview">
+              {previewMove(previewGame, aliveActive(previewMe)!, pendingMove,
+                pendingMove.target === 'enemy' ? aliveFoes : aliveAllies,
+                boosting && !!getItem(myBeast.itemId!).assist.accurate,
+              ).map((preview) => <MoveTargetPreview key={preview.id} preview={preview} showName />)}
+            </div>
           </div>
         ) : (
           <>
@@ -581,7 +606,8 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
               {getBeast(myBeast.cardId).moves.map((m) => (
                 <MoveButton key={m.id} game={previewGame} me={previewMe} foes={aliveFoes} move={m}
                   incompatible={boosting && !canAssist(m, myBeast)}
-                  accurate={boosting && !!getItem(myBeast.itemId!).assist.accurate}
+                  assistName={boosting && canAssist(m, myBeast) ? getItem(myBeast.itemId!).name : undefined}
+                  accurate={boosting && canAssist(m, myBeast) && !!getItem(myBeast.itemId!).assist.accurate}
                   onClick={() => chooseMove(m)} />
               ))}
             </div>
@@ -688,7 +714,7 @@ function FieldStrip({ game }: { game: GameState }) {
               ⛰ {FIELD_MAP[f.fieldId].name}
               {f.stacks > 1 && ` ×${f.stacks}`}
             </b>
-            <span>{FIELD_MAP[f.fieldId].desc}</span>
+            <span>{describeFieldEffect(f)}</span>
           </span>
         ))
       )}
@@ -862,6 +888,7 @@ function Side({
   view,
   game,
   floats,
+  effectCues,
   targeting,
   cardFx,
   onActive,
@@ -875,6 +902,7 @@ function Side({
   view: RoomView;
   game: GameState;
   floats: Record<string, Float[]>;
+  effectCues: Record<string, string[]>;
   targeting: (p: PlayerState) => boolean;
   cardFx: Record<string, string>;
   onActive: (p: PlayerState, b: BeastInstance) => void;
@@ -941,6 +969,10 @@ function Side({
                       />
                     </div>
                   </div>
+                  {!b.fainted && b.cardId && (!foe || b.revealed !== false) && (
+                    <BeastEffectBadges key={b.uid} game={game} beast={b} />
+                  )}
+                  {!!effectCues[b.uid]?.length && <EffectCues cues={effectCues[b.uid]} />}
                 </div>
               ) : (
                 <div className="empty-active">全滅</div>
@@ -957,13 +989,12 @@ function Side({
 }
 
 function RoundNotes({ log }: { log: LogEntry[] }) {
-  const notes = log.flatMap((e) => e.t === 'info' ? [e.text]
-    : e.t === 'roll' && e.dodged ? [`${e.beast} 的招式被閃避（${e.dodgePct}%）`] : []);
+  const notes = log.map(battleEffectNote).filter((note) => note !== null);
   if (!notes.length || !logRound(log)) return null;
   return (
     <details className="round-notes">
       <summary>上輪戰況 · {notes.length} 則</summary>
-      {notes.map((text, i) => <div key={i}>{text}</div>)}
+      {notes.map((note, i) => <div key={i}>{note.text}</div>)}
     </details>
   );
 }
@@ -974,6 +1005,7 @@ function MoveButton({
   foes,
   move,
   incompatible,
+  assistName,
   accurate,
   onClick,
 }: {
@@ -982,22 +1014,18 @@ function MoveButton({
   foes: PlayerState[];
   move: Move;
   incompatible: boolean;
+  assistName?: string;
   accurate: boolean;
   onClick: () => void;
 }) {
   const b = aliveActive(me)!;
   const cost = moveCost(b, move);
   const affordable = b.resource >= cost;
-  const preview =
-    move.target === 'enemy' || move.target === 'allEnemies'
-      ? foes.map((f) => {
-          const t = aliveActive(f)!;
-          const d = move.power > 0 ? computeDamage(game, b, t, move) : null;
-          const { hitPct } = hitOdds(game, b, t, move, accurate);
-          const combo = move.combo && comboBonus(game, b, t, move) ? COMBOS[move.combo].name : '';
-          return { id: f.id, name: f.name, d, hitPct, combo };
-        })
-      : [];
+  const power = movePower(game, b, move);
+  const threshold = hitThreshold(game, b, move);
+  const preview = move.target === 'enemy' || move.target === 'allEnemies'
+    ? previewMove(game, b, move, foes, accurate)
+    : [];
   return (
     <button className={`move el-${move.element}`} disabled={!affordable || incompatible} onClick={onClick}>
       <div className="move-cost">
@@ -1009,26 +1037,78 @@ function MoveButton({
       <div className="move-main">
         <ElementSeal el={move.element} size="sm" />
         <span className="move-name">{move.name}</span>
-        <span className="move-power">{move.power > 0 ? move.power : ''}</span>
+        <span className="move-power">
+          {move.power > 0 && (power === move.power ? power : `${move.power} → ${power}`)}
+        </span>
       </div>
       <div className="move-sub">
-        {TARGET_TEXT[move.target]}{!preview.length && ` · 命中 ${hitOdds(game, b, b, move).hitPct}%`}
+        {TARGET_TEXT[move.target]}{!accurate && threshold !== move.accuracy && ` · 門檻 ${move.accuracy}+ → ${threshold}+`}{!preview.length && ` · 命中 ${hitOdds(game, b, b, move).hitPct}%`}
       </div>
       {preview.length > 0 && (
         <div className="move-preview">
-          {preview.map((p) => (
-            <span key={p.id} className={`eff-${p.d?.eff ?? 'normal'}`}>
-              {foes.length > 1 ? `${p.name} · ` : ''}命中 {p.hitPct}%
-              {p.d && ` · 傷害 ${p.d.amount}`}
-              {p.d?.eff === 'super' ? ' 剋!' : p.d?.eff === 'weak' ? ' 被剋' : ''}
-              {p.combo && <b> · {p.combo}生效</b>}
-            </span>
-          ))}
+          {preview.map((p) => <MoveTargetPreview key={p.id} preview={p} showName={foes.length > 1} />)}
         </div>
       )}
+      {assistName && <div className="move-eff">{assistName}助戰{accurate ? ' · 必中' : ''}</div>}
       {moveText(move) && <div className="move-eff">{moveText(move)}</div>}
       {incompatible && <div className="move-lock">助戰限對敵招式</div>}
       {!affordable && <div className="move-lock">資源不足</div>}
     </button>
+  );
+}
+
+
+function MoveTargetPreview({ preview, showName }: {
+  preview: ReturnType<typeof previewMove>[number];
+  showName: boolean;
+}) {
+  const { damage, hitPct, combo, bonus, guaranteed } = preview;
+  return (
+    <span className={`eff-${damage?.eff ?? 'normal'}`}>
+      {showName ? `${preview.beastName}（${preview.name}） · ` : ''}
+      {guaranteed ? '必中' : `命中 ${hitPct}%`}
+      {damage && ` · 傷害 ${damage.amount}`}
+      {damage?.eff === 'super' ? ' 剋!' : damage?.eff === 'weak' ? ' 被剋' : ''}
+      {combo && <b> · {combo} · 加傷 {bonus}</b>}
+    </span>
+  );
+}
+
+function BeastEffectBadges({ game, beast }: { game: GameState; beast: BeastInstance }) {
+  const item = beast.itemId ? getItem(beast.itemId) : null;
+  const fields = fieldsForBeast(game, beast);
+  if (!item && !fields.length) return null;
+  return (
+    <div className="beast-effect-badges">
+      {item && (
+        <details>
+          <summary>裝備<span> · {item.name}</span></summary>
+          <div className="beast-effect-info"><b>{item.name}</b> · {item.desc}</div>
+        </details>
+      )}
+      {fields.length > 0 && (
+        <details>
+          <summary>場地{fields.length > 1 ? ` ×${fields.length}` : ''}</summary>
+          <div className="beast-effect-info">
+            {fields.map((field) => (
+              <div key={field.fieldId}>
+                <b>{FIELD_MAP[field.fieldId].name}{field.stacks > 1 && ` ×${field.stacks}`}</b>
+                {' · '}{describeFieldEffect(field)}
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+function EffectCues({ cues }: { cues: string[] }) {
+  const concise = [...new Set(cues)];
+  return (
+    <div className="beast-effect-cues" aria-live="polite">
+      {concise.slice(0, 3).map((cue) => <span key={cue}>{cue}</span>)}
+      {concise.length > 3 && <span>另有 {concise.length - 3} 項</span>}
+    </div>
   );
 }

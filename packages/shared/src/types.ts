@@ -206,12 +206,16 @@ export type LogEntry =
       eff: 'super' | 'weak' | 'normal';
       hpLeft: number;
     }
-  | { t: 'heal'; target: string; amount: number; hpLeft: number }
+  | { t: 'heal'; target: string; targetUid?: string; amount: number; hpLeft: number }
   | { t: 'status'; target: string; status: StatusId; value: number; turns: number }
   | { t: 'immune'; target: string; status: StatusId }
-  | { t: 'resource'; target: string; amount: number }
-  | { t: 'tick'; target: string; kind: 'burn' | 'regen' | 'field' | 'item'; amount: number; hpLeft: number }
+  | { t: 'resource'; target: string; targetUid?: string; amount: number }
+  | { t: 'tick'; target: string; targetUid?: string; kind: 'burn' | 'regen' | 'field' | 'item'; amount: number; hpLeft: number }
   | { t: 'faint'; player: string; beast: string }
   | { t: 'regen'; amount: number }
   | { t: 'end'; winner: TeamId | 'draw' }
+  | { t: 'cleanse'; target: string; targetUid: string; statuses: StatusId[] }
+  | { t: 'stones'; player: string; targetUid: string; amount: number }
+  | { t: 'combo'; beast: string; actorUid: string; target: string; combo: Combo; bonus: number }
+  | { t: 'assistHit'; beast: string; actorUid: string; item: string; target: string }
   | { t: 'info'; text: string };

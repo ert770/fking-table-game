@@ -37,15 +37,15 @@ export function heal(b: BeastInstance, amount: number, log: LogEntry[], kind?: '
   b.hp = Math.min(b.maxHp, b.hp + amount);
   const healed = b.hp - before;
   if (healed <= 0) return;
-  if (kind) log.push({ t: 'tick', target: beastName(b), kind, amount: healed, hpLeft: b.hp });
-  else log.push({ t: 'heal', target: beastName(b), amount: healed, hpLeft: b.hp });
+  if (kind) log.push({ t: 'tick', target: beastName(b), kind, targetUid: b.uid, amount: healed, hpLeft: b.hp });
+  else log.push({ t: 'heal', target: beastName(b), targetUid: b.uid, amount: healed, hpLeft: b.hp });
 }
 
 export function gainResource(b: BeastInstance, amount: number, log?: LogEntry[]): void {
   if (b.fainted) return;
   const before = b.resource;
   b.resource = Math.max(0, Math.min(RULES.maxResource, b.resource + amount));
-  if (log && b.resource !== before) log.push({ t: 'resource', target: beastName(b), amount: b.resource - before });
+  if (log && b.resource !== before) log.push({ t: 'resource', target: beastName(b), targetUid: b.uid, amount: b.resource - before });
 }
 
 const NEGATIVE = new Set<StatusId>(['atkDown', 'defDown', 'spdDown', 'burn', 'stun']);
@@ -56,14 +56,20 @@ export function applyEffect(player: PlayerState, b: BeastInstance, effect: MoveE
     case 'status': return applyStatus(b, effect.status, effect.value, effect.turns, log);
     case 'heal': return heal(b, effect.amount, log);
     case 'resource': return gainResource(b, effect.amount, log);
-    case 'stones':
+    case 'stones': {
+      const before = player.stones;
       player.stones = Math.min(RULES.maxStones, player.stones + effect.amount);
-      log.push({ t: 'info', text: `${player.name} 累積木石 ${player.stones} 枚` });
+      if (player.stones !== before) {
+        log.push({ t: 'stones', player: player.name, targetUid: b.uid, amount: player.stones - before });
+      }
       return;
-    case 'cleanse':
+    }
+    case 'cleanse': {
+      const statuses = b.statuses.filter((s) => NEGATIVE.has(s.id)).map((s) => s.id);
       b.statuses = b.statuses.filter((s) => !NEGATIVE.has(s.id));
-      log.push({ t: 'info', text: `${beastName(b)} 清除負面狀態` });
+      if (statuses.length) log.push({ t: 'cleanse', target: beastName(b), targetUid: b.uid, statuses });
       return;
+    }
   }
 }
 
