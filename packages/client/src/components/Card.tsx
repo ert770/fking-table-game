@@ -305,12 +305,14 @@ export function CardDetail({
   itemId = inst?.itemId,
   game,
   onClose,
+  action,
 }: {
   cardId: string;
   inst?: BeastInstance;
   itemId?: string | null;
   game?: GameState;
   onClose: () => void;
+  action?: { label: string; description: string; onClick: () => void };
 }) {
   const card = getBeast(cardId);
   const item = itemId ? getItem(itemId) : null;
@@ -359,9 +361,23 @@ export function CardDetail({
             </div>
           )}
           {card.lore && <p className="lore">{card.lore}</p>}
-          <button className="btn wide" onClick={onClose}>
-            關閉
-          </button>
+          {action ? (
+            <>
+              <p>{action.description}</p>
+              <div className="row">
+                <button className="btn" onClick={onClose}>
+                  取消
+                </button>
+                <button className="btn primary grow" onClick={action.onClick}>
+                  {action.label}
+                </button>
+              </div>
+            </>
+          ) : (
+            <button className="btn wide" onClick={onClose}>
+              關閉
+            </button>
+          )}
         </div>
       </div>
     </div>
