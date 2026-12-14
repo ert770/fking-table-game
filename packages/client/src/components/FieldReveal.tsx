@@ -13,13 +13,30 @@ const signature = (g: GameState) => g.fields.map((f) => `${f.fieldId}:${f.stacks
  * 大型異獸登場時，牠的山川場地以水墨暈開的方式鋪滿牌桌，
  * 約 2.6 秒後淡出，留在牌桌背景。
  */
-export function FieldReveal({ game, delay = 650 }: { game: GameState; delay?: number }) {
+export function FieldReveal({
+  game,
+  delay = 650,
+  hold = false,
+}: {
+  game: GameState;
+  delay?: number;
+  /** 攻擊動畫播放中：場地登場先等，播完才展開，避免蓋住攻擊與擊倒動畫 */
+  hold?: boolean;
+}) {
+  /** 上一次「已展開過」的場地；播放攻擊期間不更新，播完再比對 */
   const prev = useRef<string | null>(null);
   const seq = useRef(0);
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(() => {
+    // 攻擊動畫播放中：收起正在展開的場地（攻擊優先），也先不比對場地變化
+    if (hold) {
+      timers.current.forEach(clearTimeout);
+      timers.current = [];
+      setReveal(null);
+      return;
+    }
     const sig = signature(game);
     if (sig === prev.current) return;
     const before = prev.current;
@@ -32,11 +49,10 @@ export function FieldReveal({ game, delay = 650 }: { game: GameState; delay?: nu
       key: ++seq.current,
       fields: changed.map((f) => ({ fieldId: f.fieldId, stacks: f.stacks, source: getBeast(f.sourceCardId).name })),
     };
-    // 等交鋒動畫結束再展開場地。計時器不放在 effect cleanup：
-    // 每次房間更新都會產生新的 game 物件，cleanup 會把還沒觸發的動畫取消掉。
+    // 計時器不放在 effect cleanup：每次房間更新都會產生新的 game 物件，cleanup 會把還沒觸發的動畫取消掉。
     timers.current.push(setTimeout(() => setReveal(r), delay));
     timers.current.push(setTimeout(() => setReveal((cur) => (cur?.key === r.key ? null : cur)), delay + 2800));
-  }, [game, delay]);
+  }, [game, delay, hold]);
 
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
