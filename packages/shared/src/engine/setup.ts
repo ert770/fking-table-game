@@ -87,6 +87,7 @@ export function createGame(mode: Mode, players: TeamChoice[]): GameState {
           resource: RULES.startResource,
           statuses: [],
           fainted: false,
+          revealed: false,
         };
       }),
     })),

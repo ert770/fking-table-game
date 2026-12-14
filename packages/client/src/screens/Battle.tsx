@@ -31,7 +31,7 @@ import {
   type TeamId,
 } from '@shanhai/shared';
 import { socket } from '../socket';
-import { BeastCard, CardArt, CardDetail, ElementSeal, ItemCard, TARGET_TEXT, describeAssist, moveText } from '../components/Card';
+import { BeastCard, CardArt, CardDetail, ElementSeal, HiddenBeastCard, ItemCard, TARGET_TEXT, describeAssist, moveText } from '../components/Card';
 import { AttackOverlay, type AttackAnim, type AttackTargetAnim } from '../components/AttackOverlay';
 import { useHpFloats, type Float } from '../hooks/useHpFloats';
 import { FieldReveal, fieldBackdrop } from '../components/FieldReveal';
@@ -434,6 +434,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
   /** 點擊備戰異獸 */
   const tapBench = (p: PlayerState, idx: number) => {
     const b = p.beasts[idx];
+    if (!b.cardId || (p.team !== me.team && b.revealed === false)) return;
     if (p.id === me.id && !b.fainted) {
       if (mustReplace) return setConfirm({ kind: 'replace', idx });
       if (canAct && !pendingMove) return setConfirm({ kind: 'switch', idx });
@@ -713,11 +714,15 @@ function SupportBeastsBar({
   const entries = players.flatMap((p) =>
     p.beasts
       .map((b, i) => {
+        const hidden = !!foe && (!b.cardId || b.revealed === false);
+        if (hidden) {
+          return { uid: b.uid, hidden: true as const };
+        }
         if (!b.itemId) return null;
         const item = getItem(b.itemId);
         const beast = getBeast(b.cardId);
         const status: InspectItem['status'] = b.fainted ? 'fainted' : i === p.activeIdx ? 'active' : 'bench';
-        return { uid: b.uid, item, beastName: beast.name, playerName: p.name, status };
+        return { uid: b.uid, hidden: false as const, item, beastName: beast.name, playerName: p.name, status };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null),
   );
@@ -726,31 +731,36 @@ function SupportBeastsBar({
     <div className={`support-bar ${foe ? 'foe' : 'mine'}`}>
       <span className="support-label">{foe ? '對手輔助異獸' : '我方輔助異獸'}</span>
       <div className="support-list">
-        {entries.map((e) => (
-          <button
-            key={e.uid}
-            type="button"
-            className={`support-chip ${e.status}`}
-            title={`${e.item.name}（${e.beastName}）：${e.item.desc}`}
-            onClick={() =>
-              onInspect({
-                itemId: e.item.id,
-                beastName: e.beastName,
-                playerName: e.playerName,
-                status: e.status,
-              })
-            }
-          >
-            <span className="support-art">
-              <CardArt kind="items" id={e.item.id} glyph={e.item.name[0]} />
-            </span>
-            <span className="support-text">
-              <b>{e.item.name}</b>
-              <small>{e.beastName}</small>
-            </span>
-            {e.status === 'active' && <span className="support-live" title="出戰生效中" />}
-          </button>
-        ))}
+        {entries.map((e) =>
+          e.hidden ? (
+            <div key={e.uid} className="support-chip hidden" aria-label="未揭露的輔助異獸">
+              <span className="support-back-seal">山</span>
+            </div>
+          ) : (
+            <button
+              key={e.uid}
+              type="button"
+              className={`support-chip ${e.status}`}
+              aria-label={`${e.item.name}，搭配 ${e.beastName}`}
+              onClick={() =>
+                onInspect({
+                  itemId: e.item.id,
+                  beastName: e.beastName,
+                  playerName: e.playerName,
+                  status: e.status,
+                })
+              }
+            >
+              <span className="support-art">
+                <CardArt kind="items" id={e.item.id} glyph={e.item.name[0]} />
+              </span>
+              <span className="support-tooltip" role="tooltip">
+                <b>{e.item.name}</b>
+                <small>搭配：{e.beastName}</small>
+              </span>
+            </button>
+          ),
+        )}
       </div>
     </div>
   );
@@ -891,7 +901,9 @@ function Side({
           const bench = (
             <div className="bench">
               {p.beasts.map((x, i) =>
-                i === p.activeIdx ? null : (
+                i === p.activeIdx ? null : foe && (!x.cardId || x.revealed === false) ? (
+                  <HiddenBeastCard key={x.uid} size="sm" />
+                ) : (
                   <BeastCard
                     key={x.uid}
                     cardId={x.cardId}
