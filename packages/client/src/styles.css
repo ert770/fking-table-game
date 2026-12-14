@@ -3181,6 +3181,42 @@ p {
   }
 }
 
+/* 雙打的兩張出戰卡相鄰，狀態欄放在卡片下方並保留版面空間。 */
+.battle .side.duo .active-stage {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+}
+.battle .side.duo .status-rail {
+  position: relative;
+  inset: auto;
+  width: auto;
+  min-height: 28px;
+}
+.battle .side.duo .status-rail-list {
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+.battle .side.duo .status-rail-item {
+  position: static;
+  width: auto;
+}
+.battle .side.duo .status-tooltip {
+  left: 50%;
+  top: auto;
+  bottom: calc(100% + 4px);
+  width: max-content;
+  max-width: min(12rem, 36vw);
+  white-space: normal;
+  transform: translate(-50%, 4px);
+}
+.battle .side.duo .status-rail-item:hover .status-tooltip,
+.battle .side.duo .status-rail-item:focus-visible .status-tooltip {
+  transform: translateX(-50%);
+}
+
 /* 全幅插畫卡面：透明疊字、柔和陰影與雙線外框 */
 .bcard {
   position: relative;
