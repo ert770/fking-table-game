@@ -364,7 +364,33 @@ export class Room {
     const me = this.seatByToken(token);
     if (!me) return null;
     // 暗選首發期間 activeIdx 全為 null，對手的選擇只存在 this.leads，不會外洩
-    const game = this.game;
+    // 對戰期間對手未曾出戰過的大小異獸皆覆蓋隱藏，防止敵方從封包或介面檢視
+    const game =
+      this.game && this.phase !== 'ended'
+        ? {
+            ...this.game,
+            players: this.game.players.map((p) => {
+              if (p.team === me.team) return p;
+              return {
+                ...p,
+                beasts: p.beasts.map((b, idx) =>
+                  b.revealed || p.activeIdx === idx
+                    ? b
+                    : {
+                        ...b,
+                        cardId: '',
+                        itemId: null,
+                        hp: 0,
+                        maxHp: 0,
+                        resource: 0,
+                        statuses: [],
+                        revealed: false,
+                      },
+                ),
+              };
+            }),
+          }
+        : this.game;
     return {
       code: this.code,
       mode: this.mode,

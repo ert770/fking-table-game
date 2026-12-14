@@ -136,6 +136,8 @@ export interface BeastInstance {
   resource: number;
   statuses: StatusInstance[];
   fainted: boolean;
+  /** 是否曾上場出戰過（未出戰的對手異獸會對敵方覆蓋隱藏） */
+  revealed?: boolean;
 }
 
 export interface PlayerState {

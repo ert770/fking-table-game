@@ -2962,6 +2962,44 @@ p {
   object-fit: cover;
 }
 
+/* ── 覆蓋卡背（未出戰的對手大小異獸） ── */
+.bcard.card-back {
+  cursor: default;
+  background:
+    radial-gradient(circle at 50% 45%, #3d352c 0%, #241f19 65%, #171410 100%);
+}
+.card-back-inner {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+.card-back-seal {
+  font-family: var(--brush);
+  font-size: calc(var(--w) * 0.42);
+  color: rgba(235, 222, 194, 0.75);
+  border: 1.5px solid rgba(235, 222, 194, 0.45);
+  border-radius: 6px;
+  padding: 0.05em 0.16em;
+  line-height: 1.05;
+}
+.support-chip.hidden {
+  cursor: default;
+  background: radial-gradient(circle at 50% 45%, #3d352c 0%, #241f19 75%, #171410 100%);
+  border-color: #171410;
+  padding: 0.2rem 0.65rem;
+}
+.support-chip.hidden:hover {
+  transform: none;
+  border-color: #171410;
+}
+.support-back-seal {
+  font-family: var(--brush);
+  font-size: 0.9rem;
+  color: rgba(235, 222, 194, 0.8);
+  line-height: 1;
+}
+
 /* 全幅插畫卡面：透明疊字、柔和陰影與雙線外框 */
 .bcard {
   position: relative;

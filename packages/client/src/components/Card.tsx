@@ -251,6 +251,17 @@ export function BeastCard({
   );
 }
 
+/** 覆蓋（未揭露）的對手異獸卡背 */
+export function HiddenBeastCard({ size = 'sm' }: { size?: 'sm' | 'md' | 'lg' }) {
+  return (
+    <div className={`bcard size-${size} card-back`} aria-label="未揭露的異獸">
+      <div className="card-back-inner">
+        <span className="card-back-seal">山</span>
+      </div>
+    </div>
+  );
+}
+
 export function ItemCard({
   itemId,
   selected,
