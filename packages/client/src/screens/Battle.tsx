@@ -520,7 +520,7 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
         onBench={tapBench}
         onInspectItem={setInspectItem}
         clash={clash}
-        benchHint={canAct ? '點備戰異獸可換位' : mustReplace ? '點一隻備戰異獸替補上場' : undefined}
+        benchHint={mustReplace ? '點備戰異獸查看詳情並選擇替補' : canAct ? '點備戰異獸查看詳情或換位' : undefined}
       />
 
       <div className="sheet">
@@ -590,34 +590,28 @@ export default function Battle({ view, onError }: { view: RoomView; onError: (m:
       </div>
 
       {confirm && (
-        <div className="overlay" onClick={() => setConfirm(null)}>
-          <div className="confirm" onClick={(e) => e.stopPropagation()}>
-            <BeastCard cardId={me.beasts[confirm.idx].cardId} inst={me.beasts[confirm.idx]} game={game} size="md" />
-            <p>
-              {confirm.kind === 'switch'
-                ? `換上 ${getBeast(me.beasts[confirm.idx].cardId).name}？這會用掉本輪行動，牠下一輪才能出招。`
-                : `派出 ${getBeast(me.beasts[confirm.idx].cardId).name} 替補上場？`}
-            </p>
-            <div className="row">
-              <button className="btn" onClick={() => setConfirm(null)}>
-                取消
-              </button>
-              <button
-                className="btn primary grow"
-                onClick={() => {
-                  if (confirm.kind === 'switch') send({ type: 'switch', toIdx: confirm.idx });
-                  else
-                    socket.emit('submitReplacement', confirm.idx, (r) => {
-                      if (!r.ok && r.error) onError(r.error);
-                      setConfirm(null);
-                    });
-                }}
-              >
-                {confirm.kind === 'switch' ? '換位' : '派出'}
-              </button>
-            </div>
-          </div>
-        </div>
+        <CardDetail
+          cardId={me.beasts[confirm.idx].cardId}
+          inst={me.beasts[confirm.idx]}
+          game={game}
+          onClose={() => setConfirm(null)}
+          action={(confirm.kind === 'switch' ? canAct : mustReplace) ? {
+            label: confirm.kind === 'switch' ? '換位' : '派出',
+            description: confirm.kind === 'switch'
+              ? '換位會用掉本輪行動，新上場的異獸下一輪才能出招。'
+              : '派出這隻異獸替補上場？',
+            onClick: () => {
+              if (confirm.kind === 'switch') {
+                send({ type: 'switch', toIdx: confirm.idx });
+              } else {
+                setConfirm(null);
+                socket.emit('submitReplacement', confirm.idx, (r) => {
+                  if (!r.ok && r.error) onError(r.error);
+                });
+              }
+            },
+          } : undefined}
+        />
       )}
 
       {view.phase === 'ended' && !playbackActive && (
